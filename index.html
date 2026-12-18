@@ -5,78 +5,117 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Deep Melancholy — Interactive Net Art</title>
 
-  <!-- Dynamic SVG Favicon (updated procedurally on load and on every click) -->
-  <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23102542'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%23f87060'/%3E%3Ccircle cx='39' cy='27' r='9' fill='%23102542'/%3E%3C/svg%3E" />
-
-  <!-- Tailwind CSS via CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-
-  <!-- Inter Font -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+  <!-- Dynamic SVG Favicon (updated procedurally on load and on every composition) -->
+  <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f1c2e'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%23e86f58'/%3E%3Ccircle cx='39' cy='27' r='9' fill='%230f1c2e'/%3E%3C/svg%3E" />
 
   <style>
-    /* Explicit full-viewport layout rules so the canvas is guaranteed visible immediately */
+    :root {
+      --px: 0px;
+      --py: 0px;
+      --pill-bg: rgba(10, 12, 16, 0.28);
+      --pill-bg-hover: rgba(10, 12, 16, 0.52);
+      --pill-border: rgba(255, 255, 255, 0.16);
+      --pill-fg: rgba(255, 255, 255, 0.9);
+      --pill-fg-hover: #ffffff;
+      --pill-btn-hover: rgba(255, 255, 255, 0.14);
+      --bar-idle: rgba(255, 255, 255, 0.34);
+      --bar-active: rgba(255, 255, 255, 0.96);
+      --toast-bg: rgba(10, 12, 16, 0.56);
+      --toast-fg: rgba(255, 255, 255, 0.94);
+    }
+
+    body.theme-light {
+      --pill-bg: rgba(255, 255, 255, 0.42);
+      --pill-bg-hover: rgba(255, 255, 255, 0.68);
+      --pill-border: rgba(15, 20, 28, 0.14);
+      --pill-fg: rgba(18, 22, 28, 0.85);
+      --pill-fg-hover: #0d1117;
+      --pill-btn-hover: rgba(15, 20, 28, 0.09);
+      --bar-idle: rgba(18, 22, 28, 0.28);
+      --bar-active: rgba(18, 22, 28, 0.92);
+      --toast-bg: rgba(255, 255, 255, 0.72);
+      --toast-fg: rgba(18, 22, 28, 0.92);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
     html, body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Segoe UI', Roboto, sans-serif;
       margin: 0;
       padding: 0;
       width: 100vw;
       height: 100vh;
+      height: 100dvh;
       overflow: hidden;
       display: block;
       -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
       touch-action: manipulation;
-      background-color: #102542;
+      background-color: #0f1c2e;
+      transition: background-color 700ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     #art-stage {
       position: relative;
-      width: 100vw;
-      height: 100vh;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
       display: block;
       cursor: pointer;
-      transition: background-color 650ms cubic-bezier(0.22, 1, 0.36, 1);
+      outline: none;
+      transition: background-color 700ms cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     #art-svg {
-      margin: 0;
-      padding: 0;
-      width: 100vw;
-      height: 100vh;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
       display: block;
       pointer-events: none;
     }
 
+    /* Ultra-subtle zero-cost tiled archival grain overlay */
+    #grain-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0.04;
+      mix-blend-mode: overlay;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
     /* Ambient organic breathing & drifting animations for SVG layers */
     @keyframes ambientBreathe {
       0%, 100% {
-        transform: scale(1) translate(0px, 0px) rotate(0deg);
+        transform: scale(1) translate3d(0px, 0px, 0) rotate(0deg);
       }
       50% {
-        transform: scale(1.028) translate(6px, -8px) rotate(0.8deg);
+        transform: scale(1.024) translate3d(5px, -7px, 0) rotate(0.65deg);
       }
     }
 
     @keyframes ambientDrift {
       0%, 100% {
-        transform: translate(0px, 0px) rotate(0deg);
+        transform: translate3d(0px, 0px, 0) rotate(0deg);
       }
       33% {
-        transform: translate(-10px, 7px) rotate(-1.2deg);
+        transform: translate3d(-9px, 6px, 0) rotate(-0.95deg);
       }
       66% {
-        transform: translate(8px, -6px) rotate(1.1deg);
+        transform: translate3d(7px, -5px, 0) rotate(0.85deg);
       }
     }
 
-    @keyframes popIn {
+    @keyframes compEnter {
       0% {
         opacity: 0;
-        transform: scale(0.95);
+        transform: scale(0.975);
       }
       100% {
         opacity: 1;
@@ -84,32 +123,65 @@
       }
     }
 
+    @keyframes compExit {
+      0% {
+        opacity: 1;
+        transform: scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: scale(1.015);
+      }
+    }
+
     .svg-layer-breathe {
       transform-box: fill-box;
       transform-origin: center;
-      animation: ambientBreathe 11s ease-in-out infinite;
+      animation: ambientBreathe 12s ease-in-out infinite;
+      will-change: transform;
     }
 
     .svg-layer-drift {
       transform-box: fill-box;
       transform-origin: center;
-      animation: ambientDrift 15s ease-in-out infinite;
+      animation: ambientDrift 16s ease-in-out infinite;
+      will-change: transform;
     }
 
     .svg-enter {
       transform-box: view-box;
       transform-origin: center;
-      animation: popIn 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      animation: compEnter 440ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .svg-exit {
+      transform-box: view-box;
+      transform-origin: center;
+      animation: compExit 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      pointer-events: none;
+    }
+
+    /* Gentle pointer parallax layers */
+    .parallax-slow {
+      transform: translate3d(calc(var(--px) * 0.45), calc(var(--py) * 0.45), 0);
+    }
+
+    .parallax-mid {
+      transform: translate3d(calc(var(--px) * 0.9), calc(var(--py) * 0.9), 0);
+    }
+
+    .parallax-fast {
+      transform: translate3d(calc(var(--px) * 1.45), calc(var(--py) * 1.45), 0);
     }
 
     /* Subtle click ripple feedback */
     @keyframes clickRipple {
       0% {
-        transform: translate(-50%, -50%) scale(0.2);
-        opacity: 0.45;
+        transform: translate(-50%, -50%) scale(0.22);
+        opacity: 0.5;
       }
       100% {
-        transform: translate(-50%, -50%) scale(2.4);
+        transform: translate(-50%, -50%) scale(2.5);
         opacity: 0;
       }
     }
@@ -118,15 +190,149 @@
       position: fixed;
       pointer-events: none;
       border-radius: 9999px;
-      width: 88px;
-      height: 88px;
-      border: 2px solid currentColor;
-      animation: clickRipple 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      width: 84px;
+      height: 84px;
+      border: 1.75px solid currentColor;
+      animation: clickRipple 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
       z-index: 20;
+    }
+
+    /* Status Toast */
+    #status-toast {
+      position: fixed;
+      bottom: 68px;
+      right: 16px;
+      z-index: 30;
+      pointer-events: none;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      background: var(--toast-bg);
+      border: 1px solid var(--pill-border);
+      color: var(--toast-fg);
+      font-size: 12px;
+      font-weight: 400;
+      letter-spacing: 0.02em;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 280ms ease, transform 280ms cubic-bezier(0.16, 1, 0.3, 1), background-color 350ms ease, color 350ms ease;
+    }
+
+    #status-toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Minimalist Floating Control Pill */
+    #control-pill {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px;
+      border-radius: 9999px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: var(--pill-bg);
+      border: 1px solid var(--pill-border);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+      opacity: 0.56;
+      transition: opacity 280ms ease, background-color 300ms ease, border-color 350ms ease;
+    }
+
+    #control-pill:hover,
+    #control-pill:focus-within {
+      opacity: 1;
+      background: var(--pill-bg-hover);
+    }
+
+    /* 8-Bar Melodic Wave Contour Visualizer */
+    #wave-visualizer {
+      display: flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 16px;
+      padding: 0 10px;
+      margin-right: 2px;
+      border-right: 1px solid var(--pill-border);
+    }
+
+    .wave-bar {
+      width: 2.5px;
+      border-radius: 9999px;
+      background-color: var(--bar-idle);
+      transition: height 360ms cubic-bezier(0.22, 1, 0.36, 1), background-color 320ms ease;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--pill-fg);
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border-radius: 9999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 180ms ease, color 180ms ease, transform 140ms ease;
+    }
+
+    .pill-btn:hover {
+      color: var(--pill-fg-hover);
+      background: var(--pill-btn-hover);
+    }
+
+    .pill-btn:active {
+      transform: scale(0.92);
+    }
+
+    .pill-btn:focus-visible {
+      outline: 2px solid var(--pill-fg-hover);
+      outline-offset: 1px;
+    }
+
+    .pill-btn svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (min-width: 640px) {
+      #control-pill {
+        bottom: 24px;
+        right: 24px;
+      }
+      #status-toast {
+        bottom: 80px;
+        right: 24px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .svg-layer-breathe,
+      .svg-layer-drift {
+        animation: none !important;
+      }
+      .parallax-slow,
+      .parallax-mid,
+      .parallax-fast {
+        transform: none !important;
+      }
     }
   </style>
 </head>
-<body class="select-none">
+<body>
 
   <!-- Main Interactive Full-Viewport Art Stage -->
   <main
@@ -135,7 +341,7 @@
     role="button"
     tabindex="0"
   >
-    <!-- Crisp Scalable SVG Artwork (1000x1000 coordinate system, edge-to-edge slice) -->
+    <!-- Crisp Responsive Scalable SVG Artwork -->
     <svg
       id="art-svg"
       xmlns="http://www.w3.org/2000/svg"
@@ -143,48 +349,41 @@
       preserveAspectRatio="xMidYMid slice"
     ></svg>
 
-    <!-- Subtle Status Toast (used instead of alert) -->
-    <div
-      id="status-toast"
-      class="pointer-events-none fixed bottom-16 right-4 sm:bottom-20 sm:right-6 z-30 px-3.5 py-1.5 rounded-full backdrop-blur-md bg-black/45 border border-white/15 text-white/90 text-xs tracking-wide opacity-0 translate-y-2 transition-all duration-300"
-    ></div>
+    <!-- Subtle Archival Grain Layer -->
+    <div id="grain-overlay" aria-hidden="true"></div>
+
+    <!-- Subtle Status Toast -->
+    <div id="status-toast" role="status" aria-live="polite"></div>
 
     <!-- Minimalist Floating Control Pill (Bottom-Right) -->
-    <nav
-      id="control-pill"
-      aria-label="Artwork controls"
-      class="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-30 flex items-center gap-1 p-1.5 rounded-full backdrop-blur-md bg-black/25 hover:bg-black/45 border border-white/15 shadow-lg opacity-50 hover:opacity-100 focus-within:opacity-100 transition-all duration-300"
-    >
+    <nav id="control-pill" aria-label="Artwork controls">
       <!-- 8-Bar Melodic Wave Contour Visualizer -->
-      <div
-        id="wave-visualizer"
-        aria-hidden="true"
-        class="flex items-end gap-[3px] h-4 px-2.5 mr-0.5 border-r border-white/15"
-      >
-        <span class="wave-bar w-[2.5px] rounded-full bg-white/40 transition-all duration-300" style="height: 30%"></span>
-        <span class="wave-bar w-[2.5px] rounded-full bg-white/40 transition-all duration-300" style="height: 45%"></span>
-        <span class="wave-bar w-[2.5px] rounded-full bg-white/40 transition-all duration-300" style="height: 60%"></span>
-        <span class="wave-bar w-[2.5px] rounded-full bg-white/40 transition-all duration-300" style="height: 75%"></span>
-        <span class="wave-bar w-[2.5px] rounded-full bg-white/40 transition-all duration-300" style="height: 90%"></span>
-        <span class="wave-bar w-[2.5px] rounded-full bg-white/40 transition-all duration-300" style="height: 65%"></span>
-        <span class="wave-bar w-[2.5px] rounded-full bg-white/40 transition-all duration-300" style="height: 45%"></span>
-        <span class="wave-bar w-[2.5px] rounded-full bg-white/40 transition-all duration-300" style="height: 35%"></span>
+      <div id="wave-visualizer" aria-hidden="true">
+        <span class="wave-bar" style="height: 28%"></span>
+        <span class="wave-bar" style="height: 44%"></span>
+        <span class="wave-bar" style="height: 58%"></span>
+        <span class="wave-bar" style="height: 76%"></span>
+        <span class="wave-bar" style="height: 88%"></span>
+        <span class="wave-bar" style="height: 62%"></span>
+        <span class="wave-bar" style="height: 42%"></span>
+        <span class="wave-bar" style="height: 30%"></span>
       </div>
 
       <!-- Sound Mute / Unmute Toggle -->
       <button
         id="btn-sound"
+        class="pill-btn"
         type="button"
         title="Toggle Sound (M)"
         aria-label="Toggle Sound"
-        class="p-2.5 rounded-full text-white/90 hover:text-white hover:bg-white/15 active:scale-95 transition-all"
+        aria-pressed="true"
       >
-        <svg id="icon-sound-on" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <svg id="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
           <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
           <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
         </svg>
-        <svg id="icon-sound-off" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
           <line x1="23" y1="9" x2="17" y2="15"></line>
           <line x1="17" y1="9" x2="23" y2="15"></line>
@@ -194,15 +393,16 @@
       <!-- Auto-Drift Mode Toggle -->
       <button
         id="btn-autoplay"
+        class="pill-btn"
         type="button"
         title="Toggle Auto-Drift (A)"
         aria-label="Toggle Auto-Drift"
-        class="p-2.5 rounded-full text-white/90 hover:text-white hover:bg-white/15 active:scale-95 transition-all"
+        aria-pressed="false"
       >
-        <svg id="icon-play" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <svg id="icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <polygon points="6 4 20 12 6 20 6 4"></polygon>
         </svg>
-        <svg id="icon-pause" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <svg id="icon-pause" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <rect x="6" y="4" width="4" height="16"></rect>
           <rect x="14" y="4" width="4" height="16"></rect>
         </svg>
@@ -211,12 +411,12 @@
       <!-- Download SVG Artwork -->
       <button
         id="btn-download"
+        class="pill-btn"
         type="button"
-        title="Download SVG Artwork"
+        title="Download SVG Artwork (S)"
         aria-label="Download SVG Artwork"
-        class="p-2.5 rounded-full text-white/90 hover:text-white hover:bg-white/15 active:scale-95 transition-all"
       >
-        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
           <polyline points="7 10 12 15 17 10"></polyline>
           <line x1="12" y1="15" x2="12" y2="3"></line>
@@ -226,18 +426,19 @@
       <!-- Fullscreen Toggle -->
       <button
         id="btn-fullscreen"
+        class="pill-btn"
         type="button"
-        title="Toggle Fullscreen"
+        title="Toggle Fullscreen (F)"
         aria-label="Toggle Fullscreen"
-        class="p-2.5 rounded-full text-white/90 hover:text-white hover:bg-white/15 active:scale-95 transition-all"
+        aria-pressed="false"
       >
-        <svg id="icon-fs-enter" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <svg id="icon-fs-enter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="15 3 21 3 21 9"></polyline>
           <polyline points="9 21 3 21 3 15"></polyline>
           <line x1="21" y1="3" x2="14" y2="10"></line>
           <line x1="3" y1="21" x2="10" y2="14"></line>
         </svg>
-        <svg id="icon-fs-exit" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <svg id="icon-fs-exit" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="4 14 10 14 10 20"></polyline>
           <polyline points="20 10 14 10 14 4"></polyline>
           <line x1="14" y1="10" x2="21" y2="3"></line>
@@ -260,6 +461,7 @@
       // --------------------------------------------------------------------------
       // 1. DOM REFERENCES & GLOBAL STATE
       // --------------------------------------------------------------------------
+      const rootStyle = document.documentElement.style;
       const stageEl = document.getElementById('art-stage');
       const svgEl = document.getElementById('art-svg');
       const faviconEl = document.getElementById('dynamic-favicon');
@@ -284,44 +486,75 @@
       let autoPlayEnabled = false;
       let autoPlayTimer = null;
       let toastTimeout = null;
+      let visualizerDecayTimer = null;
       let compositionCount = 0;
       let lastPaletteIdx = -1;
       let lastGeneratorIdx = -1;
       let currentPalette = null;
+      let currentCanvas = { w: 1000, h: 1000 };
+
+      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
       // Utility math helpers
       const rand = (min, max) => Math.random() * (max - min) + min;
       const randInt = (min, max) => Math.floor(rand(min, max + 1));
       const clamp = (val, min, max) => Math.min(Math.max(val, min), max);
 
+      // Compute perceived luminance [0..1] for adaptive UI pill contrast
+      function hexLuminance(hex) {
+        const clean = hex.replace('#', '');
+        const r = parseInt(clean.slice(0, 2), 16) / 255;
+        const g = parseInt(clean.slice(2, 4), 16) / 255;
+        const b = parseInt(clean.slice(4, 6), 16) / 255;
+        const toLin = (c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+        return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+      }
+
+      // Compute responsive SVG coordinate space matching viewport aspect ratio
+      function getViewportCanvas() {
+        const vw = Math.max(window.innerWidth, 1);
+        const vh = Math.max(window.innerHeight, 1);
+        const base = 1000;
+        if (vw >= vh) {
+          return { w: Math.round((vw / vh) * base), h: base };
+        }
+        return { w: base, h: Math.round((vh / vw) * base) };
+      }
+
       // --------------------------------------------------------------------------
-      // 2. 20 CURATED ART-GALLERY MELANCHOLIC & EDITORIAL COLOR PALETTES
+      // 2. 24 CURATED GALLERY PALETTES (bg, sub, fg, acc)
       // --------------------------------------------------------------------------
       const PALETTES = [
-        { bg: '#102542', fg: '#f87060', acc: '#cdd7d6' }, // Midnight & Coral
-        { bg: '#1b263b', fg: '#e0e1dd', acc: '#778da9' }, // Deep Slate & Bone
-        { bg: '#2b2d42', fg: '#edf2f4', acc: '#d90429' }, // Editorial Ink & Crimson
-        { bg: '#22223b', fg: '#c9ada7', acc: '#9a8c98' }, // Indigo & Dusty Rose
-        { bg: '#1d3557', fg: '#f1faee', acc: '#a8dadc' }, // Prussian Blue & Mist
-        { bg: '#283618', fg: '#fefae0', acc: '#dda15e' }, // Deep Moss & Ochre
-        { bg: '#3d405b', fg: '#f4f1de', acc: '#e07a5f' }, // Slate Violet & Terracotta
-        { bg: '#2f3e46', fg: '#cad2c5', acc: '#84a98c' }, // Pine Shadow & Sage
-        { bg: '#14213d', fg: '#fca311', acc: '#e5e5e5' }, // Abyssal Blue & Amber
-        { bg: '#352208', fg: '#e1bb80', acc: '#7b6b43' }, // Umber & Warm Sand
-        { bg: '#4a4e69', fg: '#f2e9e4', acc: '#c9ada7' }, // Twilight Mauve & Chalk
-        { bg: '#0b132b', fg: '#5bc0be', acc: '#3a506b' }, // Deep Ocean & Sea Glass
-        { bg: '#3c1518', fg: '#f2f3ae', acc: '#d58936' }, // Oxblood & Pale Gold
-        { bg: '#264653', fg: '#e9c46a', acc: '#e76f51' }, // Petrol Teal & Sienna
-        { bg: '#1e1e24', fg: '#fb9f89', acc: '#c4af9a' }, // Charcoal & Peach Clay
-        { bg: '#2d3142', fg: '#bfc0c0', acc: '#ef8354' }, // Graphite & Rust
-        { bg: '#191923', fg: '#fbfef9', acc: '#0e79b2' }, // Obsidian & Cerulean
-        { bg: '#343a40', fg: '#f8f9fa', acc: '#adb5bd' }, // Gallery Monochrome
-        { bg: '#2b193d', fg: '#c5979d', acc: '#4b8f8c' }, // Plum Shadow & Verdigris
-        { bg: '#1f2421', fg: '#dce1de', acc: '#49a078' }, // Forest Ink & Jade
+        // Deep Nocturnes & Twilight
+        { bg: '#0f1c2e', sub: '#1c314d', fg: '#e86f58', acc: '#d9e2e0' }, // Midnight & Vermilion
+        { bg: '#18202c', sub: '#2a374b', fg: '#e2dfd7', acc: '#8aa2bc' }, // Slate Harbor & Bone
+        { bg: '#1e1b2e', sub: '#322d4a', fg: '#d4b2a7', acc: '#e9d8ce' }, // Nocturne Plum & Rose Clay
+        { bg: '#14273d', sub: '#213e5e', fg: '#edf4f2', acc: '#89c2c9' }, // Prussian Night & Sea Mist
+        { bg: '#1c2419', sub: '#2e3c28', fg: '#f0ead2', acc: '#d49a6a' }, // Deep Moss & Ochre
+        { bg: '#262333', sub: '#3a354d', fg: '#f2eadf', acc: '#d97b62' }, // Dusk Violet & Terracotta
+        { bg: '#1c2a2d', sub: '#2d4145', fg: '#cdd6cc', acc: '#84a98c' }, // Pine Shadow & Lichen
+        { bg: '#111a2b', sub: '#1d2d4a', fg: '#e5a343', acc: '#dde3ea' }, // Abyssal Indigo & Amber
+        { bg: '#261b12', sub: '#3e2d1e', fg: '#e5c89b', acc: '#c87d55' }, // Raw Umber & Warm Sand
+        { bg: '#2c2b3c', sub: '#434159', fg: '#f0e7e1', acc: '#c79ea7' }, // Twilight Mauve & Chalk
+        { bg: '#0a1424', sub: '#172945', fg: '#5eb8b6', acc: '#dce8e7' }, // Trench Blue & Sea Glass
+        { bg: '#2c1317', sub: '#481f26', fg: '#efe8be', acc: '#d4824a' }, // Rothko Oxblood & Pale Gold
+        { bg: '#182c33', sub: '#28454f', fg: '#e8c47a', acc: '#db745c' }, // Petrol Deep & Burnt Sienna
+        { bg: '#1b1a1f', sub: '#2d2b33', fg: '#f2a18c', acc: '#cfc1b0' }, // Charcoal & Peach Clay
+        { bg: '#202430', sub: '#32384a', fg: '#c8ccd4', acc: '#e07b53' }, // Graphite & Iron Rust
+        { bg: '#131620', sub: '#222838', fg: '#f5f6f0', acc: '#3c8dad' }, // Obsidian & Cerulean
+        { bg: '#21152b', sub: '#362347', fg: '#d1a3a8', acc: '#5fa39c' }, // Aubergine & Verdigris
+        { bg: '#161f1b', sub: '#24342d', fg: '#dde3de', acc: '#5ca380' }, // Forest Ink & Jade
+        { bg: '#231c1a', sub: '#3a2f2c', fg: '#d8b4a0', acc: '#9e4747' }, // Smoked Walnut & Madder
+        { bg: '#1b2226', sub: '#2b363d', fg: '#b8c4c9', acc: '#d99b52' }, // Storm Pewter & Brass
+        // Overcast Daylight & Gallery Fog (for emotional breadth)
+        { bg: '#d9d5cc', sub: '#c4bfb3', fg: '#233142', acc: '#c95f49' }, // Alabaster Fog & Ink
+        { bg: '#cfd7d4', sub: '#b7c3bf', fg: '#1f2e33', acc: '#d18852' }, // Celadon Mist & Clay
+        { bg: '#dfd3c9', sub: '#cbbab0', fg: '#2f2936', acc: '#5b7d87' }, // Warm Limestone & Slate
+        { bg: '#cfd4de', sub: '#b6bfd0', fg: '#1d2438', acc: '#b55656' }, // Overcast Sky & Crimson Chalk
       ];
 
       // --------------------------------------------------------------------------
-      // 3. WEB AUDIO API — CRYSTALLINE GLASS HARP & SINGING BOW (ZERO-THUMP HI-FI)
+      // 3. WEB AUDIO API — CRYSTALLINE GLASS HARP & SINGING BOW (HI-FI, CLICK-FREE)
       // --------------------------------------------------------------------------
       class MelancholySynth {
         constructor() {
@@ -331,92 +564,112 @@
           this.padBus = null;
           this.reverbSend = null;
           this.delaySend = null;
+          this.noiseBuffer = null;
           this.initialized = false;
 
-          // Continuous melodic wave state
           this.stepIndex = 0;
           this.lastFreq = null;
           this.lastPadIndex = -1;
+          this.lastTriggerMs = 0;
           this.activePadVoices = [];
 
-          // 32-step continuous singing wave in D minor (two 16-step flowing arcs)
-          // Rising up-up-up-up to a peak -> smoothly cascading down -> gentle lift -> settle
+          // 32-step continuous melancholic wave in D minor (two 16-step arcs)
           this.melodyWave = [
             // --- ARC 1 (Steps 1–16) ---
-            { midi: 62, swell: 0.34, rubato: 1.02 }, // 1:  D4  (a)
-            { midi: 64, swell: 0.46, rubato: 0.96 }, // 2:  E4  (aa)
-            { midi: 65, swell: 0.60, rubato: 0.96 }, // 3:  F4  (aaa)
-            { midi: 67, swell: 0.74, rubato: 0.98 }, // 4:  G4  (aaaa)
-            { midi: 69, swell: 0.88, rubato: 1.08 }, // 5:  A4  (aaaa)
-            { midi: 70, swell: 0.96, rubato: 1.24 }, // 6:  Bb4 (aaaaa - aching peak)
-            { midi: 69, swell: 0.80, rubato: 1.02 }, // 7:  A4  (aaaa)
-            { midi: 67, swell: 0.66, rubato: 0.98 }, // 8:  G4  (aaa)
-            { midi: 65, swell: 0.52, rubato: 0.98 }, // 9:  F4  (aa)
-            { midi: 64, swell: 0.40, rubato: 1.14 }, // 10: E4  (a - valley)
-            { midi: 65, swell: 0.55, rubato: 0.96 }, // 11: F4  (aa)
-            { midi: 67, swell: 0.70, rubato: 0.98 }, // 12: G4  (aaa)
-            { midi: 69, swell: 0.84, rubato: 1.18 }, // 13: A4  (aaaa - gentle lift)
-            { midi: 67, swell: 0.64, rubato: 1.00 }, // 14: G4  (aaa)
-            { midi: 65, swell: 0.48, rubato: 1.02 }, // 15: F4  (aa)
-            { midi: 64, swell: 0.38, rubato: 1.18 }, // 16: E4  (a - breath into Arc 2)
+            { midi: 62, swell: 0.34, rubato: 1.02 }, // 1:  D4
+            { midi: 64, swell: 0.46, rubato: 0.96 }, // 2:  E4
+            { midi: 65, swell: 0.60, rubato: 0.96 }, // 3:  F4
+            { midi: 67, swell: 0.74, rubato: 0.98 }, // 4:  G4
+            { midi: 69, swell: 0.88, rubato: 1.08 }, // 5:  A4
+            { midi: 70, swell: 0.96, rubato: 1.24 }, // 6:  Bb4 (aching peak)
+            { midi: 69, swell: 0.80, rubato: 1.02 }, // 7:  A4
+            { midi: 67, swell: 0.66, rubato: 0.98 }, // 8:  G4
+            { midi: 65, swell: 0.52, rubato: 0.98 }, // 9:  F4
+            { midi: 64, swell: 0.40, rubato: 1.14 }, // 10: E4  (valley)
+            { midi: 65, swell: 0.55, rubato: 0.96 }, // 11: F4
+            { midi: 67, swell: 0.70, rubato: 0.98 }, // 12: G4
+            { midi: 69, swell: 0.84, rubato: 1.18 }, // 13: A4  (gentle lift)
+            { midi: 67, swell: 0.64, rubato: 1.00 }, // 14: G4
+            { midi: 65, swell: 0.48, rubato: 1.02 }, // 15: F4
+            { midi: 64, swell: 0.38, rubato: 1.18 }, // 16: E4  (breath into Arc 2)
 
             // --- ARC 2 (Steps 17–32) ---
-            { midi: 65, swell: 0.46, rubato: 0.98 }, // 17: F4  (aa)
-            { midi: 67, swell: 0.58, rubato: 0.96 }, // 18: G4  (aaa)
-            { midi: 69, swell: 0.72, rubato: 0.96 }, // 19: A4  (aaaa)
-            { midi: 70, swell: 0.84, rubato: 0.98 }, // 20: Bb4 (aaaa)
-            { midi: 72, swell: 0.94, rubato: 1.08 }, // 21: C5  (aaaaa)
-            { midi: 74, swell: 1.00, rubato: 1.28 }, // 22: D5  (aaaaa - crystalline peak)
-            { midi: 72, swell: 0.86, rubato: 1.02 }, // 23: C5  (aaaa)
-            { midi: 70, swell: 0.74, rubato: 0.98 }, // 24: Bb4 (aaa)
-            { midi: 69, swell: 0.64, rubato: 0.98 }, // 25: A4  (aaa)
-            { midi: 67, swell: 0.52, rubato: 0.98 }, // 26: G4  (aa)
-            { midi: 65, swell: 0.42, rubato: 1.12 }, // 27: F4  (a - valley)
-            { midi: 67, swell: 0.56, rubato: 0.98 }, // 28: G4  (aa)
-            { midi: 69, swell: 0.72, rubato: 1.16 }, // 29: A4  (aaa - gentle lift)
-            { midi: 67, swell: 0.54, rubato: 1.00 }, // 30: G4  (aa)
-            { midi: 65, swell: 0.42, rubato: 1.04 }, // 31: F4  (a)
-            { midi: 64, swell: 0.34, rubato: 1.20 }, // 32: E4  (a - resolves smoothly to D4)
+            { midi: 65, swell: 0.46, rubato: 0.98 }, // 17: F4
+            { midi: 67, swell: 0.58, rubato: 0.96 }, // 18: G4
+            { midi: 69, swell: 0.72, rubato: 0.96 }, // 19: A4
+            { midi: 70, swell: 0.84, rubato: 0.98 }, // 20: Bb4
+            { midi: 72, swell: 0.94, rubato: 1.08 }, // 21: C5
+            { midi: 74, swell: 1.00, rubato: 1.28 }, // 22: D5  (crystalline peak)
+            { midi: 72, swell: 0.86, rubato: 1.02 }, // 23: C5
+            { midi: 70, swell: 0.74, rubato: 0.98 }, // 24: Bb4
+            { midi: 69, swell: 0.64, rubato: 0.98 }, // 25: A4
+            { midi: 67, swell: 0.52, rubato: 0.98 }, // 26: G4
+            { midi: 65, swell: 0.42, rubato: 1.12 }, // 27: F4  (valley)
+            { midi: 67, swell: 0.56, rubato: 0.98 }, // 28: G4
+            { midi: 69, swell: 0.72, rubato: 1.16 }, // 29: A4  (gentle lift)
+            { midi: 67, swell: 0.54, rubato: 1.00 }, // 30: G4
+            { midi: 65, swell: 0.42, rubato: 1.04 }, // 31: F4
+            { midi: 64, swell: 0.34, rubato: 1.20 }, // 32: E4  (resolves into D4)
           ];
 
-          // Airy mid-upper register harmonic pad progression (high-passed at 140Hz)
-          // Dm9 -> Bbmaj7 -> Fmaj7 -> Csus4 -> Gm9 -> Dm7 -> Ebmaj7 -> A7sus4
+          // Harmonically consonant 8-chord progression aligned to each 4-step phrase
           this.padProgression = [
-            [50, 57, 60, 64], // Dm9    (D3, A3, C4, E4)
-            [46, 53, 57, 62], // Bbmaj7 (Bb2, F3, A3, D4)
-            [53, 57, 60, 64], // Fmaj7  (F3, A3, C4, E4)
-            [48, 53, 55, 60], // Csus4  (C3, F3, G3, C4)
-            [55, 58, 62, 65], // Gm9    (G3, Bb3, D4, F4)
-            [50, 53, 57, 60], // Dm7    (D3, F3, A3, C4)
-            [51, 55, 58, 62], // Ebmaj7 (Eb3, G3, Bb3, D4)
-            [45, 50, 55, 57], // A7sus4 (A2, D3, G3, A3)
+            [50, 57, 60, 64], // 0: Dm9    (D3, A3, C4, E4)
+            [46, 53, 57, 62], // 1: Bbmaj7 (Bb2, F3, A3, D4)
+            [53, 57, 60, 64], // 2: Fmaj7  (F3, A3, C4, E4)
+            [45, 52, 55, 60], // 3: Am7    (A2, E3, G3, C4)
+            [55, 58, 62, 65], // 4: Gm9    (G3, Bb3, D4, F4)
+            [46, 53, 57, 60], // 5: Bbmaj9 (Bb2, F3, A3, C4)
+            [50, 53, 57, 60], // 6: Dm7    (D3, F3, A3, C4)
+            [45, 52, 57, 64], // 7: A5sus  (A2, E3, A3, E4)
           ];
         }
 
-        /**
-         * Generates a silky 3.0-second stereo hall Impulse Response
-         * with a smooth 30ms fade-in (zero click/thump) and bright-silky decay.
-         */
-        createHallImpulseResponse(durationSec = 3.0) {
+        createHallImpulseResponse(durationSec = 3.2) {
           const sampleRate = this.ctx.sampleRate;
           const length = Math.floor(sampleRate * durationSec);
           const impulse = this.ctx.createBuffer(2, length, sampleRate);
-          const fadeInSamples = Math.floor(sampleRate * 0.03);
+          const fadeInSamples = Math.floor(sampleRate * 0.032);
 
           for (let ch = 0; ch < 2; ch++) {
             const data = impulse.getChannelData(ch);
             let lpState = 0;
-            const alpha = 0.24;
+            const alpha = 0.22;
             for (let i = 0; i < length; i++) {
               const t = i / length;
               const fadeIn = i < fadeInSamples ? i / fadeInSamples : 1;
-              const env = fadeIn * Math.pow(1 - t, 2.75);
+              const env = fadeIn * Math.pow(1 - t, 2.8);
               const white = Math.random() * 2 - 1;
               lpState += alpha * (white - lpState);
               data[i] = lpState * env * 1.45;
             }
           }
           return impulse;
+        }
+
+        createSoftNoiseBuffer(durationSec = 0.25) {
+          const sampleRate = this.ctx.sampleRate;
+          const length = Math.floor(sampleRate * durationSec);
+          const buf = this.ctx.createBuffer(1, length, sampleRate);
+          const data = buf.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < length; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.997 * b0 + white * 0.029;
+            b1 = 0.985 * b1 + white * 0.032;
+            b2 = 0.950 * b2 + white * 0.048;
+            data[i] = (b0 + b1 + b2 + white * 0.08) * 0.45;
+          }
+          return buf;
+        }
+
+        holdParam(param, now) {
+          if (typeof param.cancelAndHoldAtTime === 'function') {
+            param.cancelAndHoldAtTime(now);
+          } else {
+            param.cancelScheduledValues(now);
+            param.setValueAtTime(Math.max(0.0001, param.value), now);
+          }
         }
 
         init() {
@@ -433,28 +686,25 @@
 
             this.ctx = new AudioCtx();
             const now = this.ctx.currentTime;
+            this.noiseBuffer = this.createSoftNoiseBuffer(0.25);
 
             // --- ZERO-THUMP HI-FI MASTER CHAIN ---
-            // 1. 60Hz 2nd-order High-Pass Filter (eliminates speaker thump & DC offset)
             const dcBlocker = this.ctx.createBiquadFilter();
             dcBlocker.type = 'highpass';
             dcBlocker.frequency.setValueAtTime(60, now);
             dcBlocker.Q.setValueAtTime(0.707, now);
 
-            // 2. -2.5dB Peaking EQ at 260Hz (removes muddiness)
             const mudCutEQ = this.ctx.createBiquadFilter();
             mudCutEQ.type = 'peaking';
             mudCutEQ.frequency.setValueAtTime(260, now);
             mudCutEQ.Q.setValueAtTime(1.0, now);
             mudCutEQ.gain.setValueAtTime(-2.5, now);
 
-            // 3. +3.0dB High-Shelf EQ at 3200Hz (adds crisp crystalline clarity)
             const airShelfEQ = this.ctx.createBiquadFilter();
             airShelfEQ.type = 'highshelf';
             airShelfEQ.frequency.setValueAtTime(3200, now);
-            airShelfEQ.gain.setValueAtTime(3.0, now);
+            airShelfEQ.gain.setValueAtTime(2.8, now);
 
-            // 4. DynamicsCompressorNode Limiter
             const compressor = this.ctx.createDynamicsCompressor();
             compressor.threshold.setValueAtTime(-12, now);
             compressor.knee.setValueAtTime(18, now);
@@ -463,7 +713,7 @@
             compressor.release.setValueAtTime(0.22, now);
 
             this.masterBus = this.ctx.createGain();
-            this.masterBus.gain.setValueAtTime(0.78, now);
+            this.masterBus.gain.setValueAtTime(soundEnabled ? 0.78 : 0.0001, now);
 
             this.masterBus.connect(dcBlocker);
             dcBlocker.connect(mudCutEQ);
@@ -471,26 +721,24 @@
             airShelfEQ.connect(compressor);
             compressor.connect(this.ctx.destination);
 
-            // Lead voice bus
             this.voiceBus = this.ctx.createGain();
             this.voiceBus.gain.setValueAtTime(0.88, now);
             this.voiceBus.connect(this.masterBus);
 
-            // Airy harmonic pad bus
             this.padBus = this.ctx.createGain();
-            this.padBus.gain.setValueAtTime(0.35, now);
+            this.padBus.gain.setValueAtTime(0.34, now);
             this.padBus.connect(this.masterBus);
 
-            // --- SILKY 3.0s STEREO HALL REVERB (High-passed at 240Hz) ---
+            // --- SILKY 3.2s STEREO HALL REVERB ---
             this.reverbSend = this.ctx.createGain();
-            this.reverbSend.gain.setValueAtTime(0.55, now);
+            this.reverbSend.gain.setValueAtTime(0.56, now);
 
             const reverbHP = this.ctx.createBiquadFilter();
             reverbHP.type = 'highpass';
             reverbHP.frequency.setValueAtTime(240, now);
 
             const convolver = this.ctx.createConvolver();
-            convolver.buffer = this.createHallImpulseResponse(3.0);
+            convolver.buffer = this.createHallImpulseResponse(3.2);
 
             const reverbReturn = this.ctx.createGain();
             reverbReturn.gain.setValueAtTime(0.58, now);
@@ -503,17 +751,17 @@
             this.voiceBus.connect(this.reverbSend);
             this.padBus.connect(this.reverbSend);
 
-            // --- CRISP STEREO PING-PONG AIR DELAY (340ms / 510ms, 320Hz - 5500Hz) ---
+            // --- CRISP STEREO PING-PONG AIR DELAY ---
             this.delaySend = this.ctx.createGain();
-            this.delaySend.gain.setValueAtTime(0.28, now);
+            this.delaySend.gain.setValueAtTime(0.26, now);
 
             const delayHP = this.ctx.createBiquadFilter();
             delayHP.type = 'highpass';
-            delayHP.frequency.setValueAtTime(320, now);
+            delayHP.frequency.setValueAtTime(340, now);
 
             const delayLP = this.ctx.createBiquadFilter();
             delayLP.type = 'lowpass';
-            delayLP.frequency.setValueAtTime(5500, now);
+            delayLP.frequency.setValueAtTime(5200, now);
 
             const delayL = this.ctx.createDelay(2.0);
             delayL.delayTime.setValueAtTime(0.34, now);
@@ -522,13 +770,13 @@
             delayR.delayTime.setValueAtTime(0.51, now);
 
             const fbL = this.ctx.createGain();
-            fbL.gain.setValueAtTime(0.28, now);
+            fbL.gain.setValueAtTime(0.26, now);
 
             const fbR = this.ctx.createGain();
-            fbR.gain.setValueAtTime(0.28, now);
+            fbR.gain.setValueAtTime(0.26, now);
 
             const delayReturn = this.ctx.createGain();
-            delayReturn.gain.setValueAtTime(0.45, now);
+            delayReturn.gain.setValueAtTime(0.42, now);
 
             const panL = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
             const panR = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
@@ -539,7 +787,6 @@
             this.delaySend.connect(delayHP);
             delayHP.connect(delayLP);
 
-            // Ping-pong cross-feedback
             delayLP.connect(delayL);
             delayL.connect(fbL);
             fbL.connect(delayR);
@@ -559,14 +806,21 @@
             delayReturn.connect(this.masterBus);
 
             const delayToVerb = this.ctx.createGain();
-            delayToVerb.gain.setValueAtTime(0.25, now);
+            delayToVerb.gain.setValueAtTime(0.24, now);
             delayReturn.connect(delayToVerb);
             delayToVerb.connect(this.reverbSend);
 
             this.initialized = true;
-          } catch (err) {
-            // Audio errors never break visual transitions
+          } catch (_) {
+            // Audio errors never interrupt visuals
           }
+        }
+
+        setMuted(muted) {
+          if (!this.ctx || !this.masterBus) return;
+          const now = this.ctx.currentTime;
+          this.holdParam(this.masterBus.gain, now);
+          this.masterBus.gain.exponentialRampToValueAtTime(muted ? 0.0001 : 0.78, now + 0.09);
         }
 
         midiToFreq(midi) {
@@ -574,22 +828,27 @@
         }
 
         /**
-         * Smoothly crossfades an airy mid-upper harmonic pad bed every 4 clicks
-         * (HPF 140Hz, LPF 2600Hz) so it stays transparent and never boomy.
+         * Safely releases a single pad voice without ever calling osc.stop() twice.
          */
+        releasePadVoice(voice, now, fadeSec = 1.35) {
+          if (voice.released) return;
+          voice.released = true;
+          clearTimeout(voice.autoTimer);
+          try {
+            this.holdParam(voice.gain.gain, now);
+            voice.gain.gain.exponentialRampToValueAtTime(0.0001, now + fadeSec);
+            voice.osc.stop(now + fadeSec + 0.06);
+          } catch (_) {}
+        }
+
         crossfadePad(padIndex, now) {
           if (padIndex === this.lastPadIndex) return;
           this.lastPadIndex = padIndex;
 
-          this.activePadVoices.forEach(({ gain, osc }) => {
-            try {
-              gain.gain.cancelScheduledValues(now);
-              gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), now);
-              gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4);
-              osc.stop(now + 1.48);
-            } catch (_) {}
-          });
+          // Fade out previous pad voices cleanly
+          const outgoing = this.activePadVoices;
           this.activePadVoices = [];
+          outgoing.forEach((v) => this.releasePadVoice(v, now, 1.35));
 
           const chordNotes = this.padProgression[padIndex % this.padProgression.length];
           chordNotes.forEach((midi, idx) => {
@@ -597,49 +856,64 @@
             const hp = this.ctx.createBiquadFilter();
             const lp = this.ctx.createBiquadFilter();
             const gain = this.ctx.createGain();
+            const pan = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
 
             osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
             osc.frequency.setValueAtTime(this.midiToFreq(midi), now);
-            osc.detune.setValueAtTime((idx - 1.5) * 3.2, now);
+            osc.detune.setValueAtTime((idx - 1.5) * 3.4, now);
 
             hp.type = 'highpass';
             hp.frequency.setValueAtTime(140, now);
 
             lp.type = 'lowpass';
-            lp.frequency.setValueAtTime(2600, now);
+            lp.frequency.setValueAtTime(2400, now);
 
-            const targetVol = idx === 0 ? 0.13 : 0.09;
+            const targetVol = idx === 0 ? 0.12 : 0.085;
             gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.exponentialRampToValueAtTime(targetVol, now + 1.4);
-            gain.gain.setTargetAtTime(0.0001, now + 7.0, 2.2);
+            gain.gain.exponentialRampToValueAtTime(targetVol, now + 1.35);
 
             osc.connect(hp);
             hp.connect(lp);
+            lp.connect(gain);
 
-            if (this.ctx.createStereoPanner) {
-              const pan = this.ctx.createStereoPanner();
-              pan.pan.setValueAtTime(((idx / (chordNotes.length - 1)) - 0.5) * 0.75, now);
-              lp.connect(gain);
+            if (pan) {
+              pan.pan.setValueAtTime(((idx / (chordNotes.length - 1)) - 0.5) * 0.72, now);
               gain.connect(pan);
               pan.connect(this.padBus);
             } else {
-              lp.connect(gain);
               gain.connect(this.padBus);
             }
 
+            osc.onended = () => {
+              try {
+                osc.disconnect();
+                hp.disconnect();
+                lp.disconnect();
+                gain.disconnect();
+                if (pan) pan.disconnect();
+              } catch (_) {}
+            };
+
             osc.start(now);
-            osc.stop(now + 15.0);
-            this.activePadVoices.push({ osc, gain });
+
+            const voice = { osc, gain, released: false, autoTimer: null };
+            // Gently self-fade after 9.5 seconds of inactivity
+            voice.autoTimer = setTimeout(() => {
+              if (this.ctx) {
+                this.releasePadVoice(voice, this.ctx.currentTime + 0.02, 2.8);
+              }
+            }, 9500);
+
+            this.activePadVoices.push(voice);
           });
         }
 
         /**
-         * Layer A: Crystalline FM Glass-Rim Bell Transient
-         * 2.0x harmonic FM ratio + gentle 3.0x shimmer, click-free 14ms attack.
+         * Layer A: Crystalline FM Glass-Rim Bell + Subtle Breath Whisper
          */
         playGlassBellLayer(freq, swell, now, panPos) {
           const attack = 0.014;
-          const decay = 1.6 + swell * 0.8;
+          const decay = 1.65 + swell * 0.85;
           const totalDur = attack + decay;
 
           const carrier = this.ctx.createOscillator();
@@ -648,13 +922,14 @@
           const overtone = this.ctx.createOscillator();
           const overtoneGain = this.ctx.createGain();
           const outGain = this.ctx.createGain();
+          const panner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
 
           carrier.type = 'sine';
           carrier.frequency.setValueAtTime(freq, now);
 
           mod.type = 'sine';
           mod.frequency.setValueAtTime(freq * 2.0, now);
-          const fmPeak = freq * (0.28 + swell * 0.34);
+          const fmPeak = freq * (0.26 + swell * 0.34);
           modGain.gain.setValueAtTime(0.0001, now);
           modGain.gain.linearRampToValueAtTime(fmPeak, now + attack);
           modGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
@@ -664,10 +939,10 @@
           overtone.type = 'sine';
           overtone.frequency.setValueAtTime(freq * 3.0, now);
           overtoneGain.gain.setValueAtTime(0.0001, now);
-          overtoneGain.gain.linearRampToValueAtTime(0.028 + swell * 0.032, now + attack + 0.006);
+          overtoneGain.gain.linearRampToValueAtTime(0.024 + swell * 0.03, now + attack + 0.006);
           overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + decay * 0.65);
 
-          const peakVol = 0.12 + swell * 0.11;
+          const peakVol = 0.115 + swell * 0.105;
           outGain.gain.setValueAtTime(0.0001, now);
           outGain.gain.linearRampToValueAtTime(peakVol, now + attack);
           outGain.gain.exponentialRampToValueAtTime(0.0001, now + totalDur);
@@ -676,14 +951,44 @@
           overtone.connect(overtoneGain);
           overtoneGain.connect(outGain);
 
-          if (this.ctx.createStereoPanner) {
-            const panner = this.ctx.createStereoPanner();
+          // Ultra-quiet resonant air whisper on glass rim attack
+          if (this.noiseBuffer) {
+            const noise = this.ctx.createBufferSource();
+            noise.buffer = this.noiseBuffer;
+            const bp = this.ctx.createBiquadFilter();
+            bp.type = 'bandpass';
+            bp.frequency.setValueAtTime(Math.min(freq * 3.5, 4200), now);
+            bp.Q.setValueAtTime(5.0, now);
+            const nGain = this.ctx.createGain();
+            nGain.gain.setValueAtTime(0.0001, now);
+            nGain.gain.linearRampToValueAtTime(0.018 + swell * 0.014, now + 0.03);
+            nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+            noise.connect(bp);
+            bp.connect(nGain);
+            nGain.connect(outGain);
+            noise.start(now);
+            noise.stop(now + 0.22);
+          }
+
+          if (panner) {
             panner.pan.setValueAtTime(panPos, now);
             outGain.connect(panner);
             panner.connect(this.voiceBus);
           } else {
             outGain.connect(this.voiceBus);
           }
+
+          carrier.onended = () => {
+            try {
+              carrier.disconnect();
+              mod.disconnect();
+              modGain.disconnect();
+              overtone.disconnect();
+              overtoneGain.disconnect();
+              outGain.disconnect();
+              if (panner) panner.disconnect();
+            } catch (_) {}
+          };
 
           carrier.start(now);
           mod.start(now);
@@ -694,25 +999,24 @@
         }
 
         /**
-         * Layer B: Continuous Stereo-Detuned Singing Bow Ribbon
-         * ~110ms portamento pitch glide + expressive 1400Hz to 5400Hz filter sweep.
+         * Layer B: Stereo-Detuned Singing Bow Ribbon with Delayed Human Vibrato
          */
         playSingingRibbonLayer(targetFreq, startFreq, swell, now, brightness) {
-          const attack = 0.026 + (1 - swell) * 0.018;
-          const release = 1.55 + swell * 0.95;
+          const attack = 0.028 + (1 - swell) * 0.018;
+          const release = 1.6 + swell * 0.95;
           const totalDur = attack + release;
-          const glideTime = 0.11;
+          const glideTime = 0.115;
 
           const ribbonFilter = this.ctx.createBiquadFilter();
           ribbonFilter.type = 'lowpass';
-          ribbonFilter.Q.setValueAtTime(1.1, now);
-          const openCutoff = 1400 + swell * 3400 + brightness * 600;
-          ribbonFilter.frequency.setValueAtTime(1400, now);
+          ribbonFilter.Q.setValueAtTime(1.05, now);
+          const openCutoff = 1350 + swell * 3200 + brightness * 650;
+          ribbonFilter.frequency.setValueAtTime(1350, now);
           ribbonFilter.frequency.exponentialRampToValueAtTime(openCutoff, now + attack + 0.12);
-          ribbonFilter.frequency.exponentialRampToValueAtTime(1400, now + totalDur);
+          ribbonFilter.frequency.exponentialRampToValueAtTime(1350, now + totalDur);
 
           const ribbonGain = this.ctx.createGain();
-          const peakVol = 0.11 + swell * 0.13;
+          const peakVol = 0.105 + swell * 0.125;
           ribbonGain.gain.setValueAtTime(0.0001, now);
           ribbonGain.gain.linearRampToValueAtTime(peakVol, now + attack);
           ribbonGain.gain.exponentialRampToValueAtTime(0.0001, now + totalDur);
@@ -720,30 +1024,58 @@
           ribbonFilter.connect(ribbonGain);
           ribbonGain.connect(this.voiceBus);
 
+          // Gentle delayed vibrato LFO (±5 cents) so sustained notes feel organic
+          const vibOsc = this.ctx.createOscillator();
+          const vibGain = this.ctx.createGain();
+          vibOsc.type = 'sine';
+          vibOsc.frequency.setValueAtTime(4.7, now);
+          vibGain.gain.setValueAtTime(0.0001, now);
+          vibGain.gain.setValueAtTime(0.0001, now + 0.24);
+          vibGain.gain.linearRampToValueAtTime(5.2, now + 0.85);
+          vibOsc.connect(vibGain);
+          vibOsc.start(now);
+          vibOsc.stop(now + totalDur + 0.06);
+
           const oscConfigs = [
-            { type: 'sine', detune: -4.2, pan: -0.34, vol: 0.56 },
-            { type: 'triangle', detune: 4.2, pan: 0.34, vol: 0.44 },
+            { type: 'sine', detune: -4.0, pan: -0.34, vol: 0.56 },
+            { type: 'triangle', detune: 4.0, pan: 0.34, vol: 0.44 },
           ];
 
-          oscConfigs.forEach(({ type, detune, pan, vol }) => {
+          oscConfigs.forEach(({ type, detune, pan, vol }, idx) => {
             const osc = this.ctx.createOscillator();
             const g = this.ctx.createGain();
+            const p = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+
             osc.type = type;
             osc.detune.setValueAtTime(detune, now);
+            vibGain.connect(osc.detune);
+
             osc.frequency.setValueAtTime(startFreq, now);
             osc.frequency.exponentialRampToValueAtTime(targetFreq, now + glideTime);
             g.gain.setValueAtTime(vol, now);
 
-            if (this.ctx.createStereoPanner) {
-              const p = this.ctx.createStereoPanner();
+            osc.connect(g);
+            if (p) {
               p.pan.setValueAtTime(pan, now);
-              osc.connect(g);
               g.connect(p);
               p.connect(ribbonFilter);
             } else {
-              osc.connect(g);
               g.connect(ribbonFilter);
             }
+
+            osc.onended = () => {
+              try {
+                osc.disconnect();
+                g.disconnect();
+                if (p) p.disconnect();
+                if (idx === oscConfigs.length - 1) {
+                  vibOsc.disconnect();
+                  vibGain.disconnect();
+                  ribbonFilter.disconnect();
+                  ribbonGain.disconnect();
+                }
+              } catch (_) {}
+            };
 
             osc.start(now);
             osc.stop(now + totalDur + 0.05);
@@ -756,8 +1088,8 @@
         playShimmerHaloLayer(freq, swell, now) {
           if (swell < 0.70 || !this.reverbSend) return;
 
-          const attack = 0.18;
-          const release = 2.2;
+          const attack = 0.20;
+          const release = 2.25;
           const totalDur = attack + release;
           const ratio = swell > 0.88 ? 2.0 : 1.5;
 
@@ -767,7 +1099,7 @@
           osc.type = 'sine';
           osc.frequency.setValueAtTime(freq * ratio, now);
 
-          const peakVol = 0.045 + (swell - 0.70) * 0.14;
+          const peakVol = 0.042 + (swell - 0.70) * 0.135;
           gain.gain.setValueAtTime(0.0001, now);
           gain.gain.linearRampToValueAtTime(peakVol, now + attack);
           gain.gain.exponentialRampToValueAtTime(0.0001, now + totalDur);
@@ -775,14 +1107,18 @@
           osc.connect(gain);
           gain.connect(this.reverbSend);
 
+          osc.onended = () => {
+            try {
+              osc.disconnect();
+              gain.disconnect();
+            } catch (_) {}
+          };
+
           osc.start(now);
           osc.stop(now + totalDur + 0.05);
         }
 
-        /**
-         * Advances one step along the 32-step melodic wave.
-         */
-        playNextStep(normY = 0.5) {
+        playNextStep(normX = 0.5, normY = 0.5) {
           const currentIdx = this.stepIndex;
           const step = this.melodyWave[currentIdx];
           this.stepIndex = (this.stepIndex + 1) % this.melodyWave.length;
@@ -791,43 +1127,45 @@
           const startFreq = this.lastFreq || targetFreq * 0.96;
           this.lastFreq = targetFreq;
 
-          if (!soundEnabled) {
-            return { index: currentIdx, swell: step.swell, rubato: step.rubato };
-          }
+          const result = { index: currentIdx, swell: step.swell, rubato: step.rubato };
+          if (!soundEnabled) return result;
+
+          // Guard against ultra-fast spam clicking overwhelming audio threads
+          const perfNow = performance.now();
+          if (perfNow - this.lastTriggerMs < 55) return result;
+          this.lastTriggerMs = perfNow;
 
           try {
             this.init();
-            if (!this.ctx || !this.masterBus) {
-              return { index: currentIdx, swell: step.swell, rubato: step.rubato };
-            }
+            if (!this.ctx || !this.masterBus) return result;
 
-            // 15ms lookahead prevents scheduling jitter and speaker clicks
             const now = this.ctx.currentTime + 0.015;
             const brightness = 1 - clamp(normY, 0, 1);
-            const panPos = clamp(((step.midi - 68) / 10) * 0.5, -0.45, 0.45);
+            const pitchPan = clamp(((step.midi - 68) / 10) * 0.35, -0.35, 0.35);
+            const pointerPan = (clamp(normX, 0, 1) - 0.5) * 0.45;
+            const panPos = clamp(pitchPan + pointerPan, -0.62, 0.62);
 
-            // Crossfade airy harmonic pad bed every 4 clicks
             const padIndex = Math.floor(currentIdx / 4);
             this.crossfadePad(padIndex, now);
 
-            // Trigger 3 crisp, non-piano layers
             this.playGlassBellLayer(targetFreq, step.swell, now, panPos);
             this.playSingingRibbonLayer(targetFreq, startFreq, step.swell, now, brightness);
             this.playShimmerHaloLayer(targetFreq, step.swell, now);
-          } catch (err) {
+          } catch (_) {
             // Keep visual experience uninterrupted
           }
 
-          return { index: currentIdx, swell: step.swell, rubato: step.rubato };
+          return result;
         }
       }
 
       const synth = new MelancholySynth();
 
       // --------------------------------------------------------------------------
-      // 4. SVG HELPER UTILITIES & PROCEDURAL ORGANIC PATH BUILDERS
+      // 4. SVG HELPERS & ORGANIC PATH BUILDERS
       // --------------------------------------------------------------------------
       const SVG_NS = 'http://www.w3.org/2000/svg';
+      const OVERSCAN = 180;
 
       function createSvgEl(tag, attrs = {}) {
         const el = document.createElementNS(SVG_NS, tag);
@@ -837,16 +1175,20 @@
         return el;
       }
 
-      /**
-       * Smooth closed organic Bezier blob path (Catmull-Rom to Cubic Bezier).
-       */
-      function buildOrganicBlobPath(cx, cy, radiusX, radiusY, pointsCount = 8, irregularity = 0.28) {
+      function wrapLayer(className, parallaxClass = '') {
+        const outer = createSvgEl('g', parallaxClass ? { class: parallaxClass } : {});
+        const inner = createSvgEl('g', { class: className });
+        outer.appendChild(inner);
+        return { outer, inner };
+      }
+
+      function buildOrganicBlobPath(cx, cy, radiusX, radiusY, pointsCount = 8, irregularity = 0.26) {
         const pts = [];
         const angleStep = (Math.PI * 2) / pointsCount;
         const startAngle = rand(0, Math.PI * 2);
 
         for (let i = 0; i < pointsCount; i++) {
-          const angle = startAngle + i * angleStep + rand(-angleStep * 0.2, angleStep * 0.2);
+          const angle = startAngle + i * angleStep + rand(-angleStep * 0.18, angleStep * 0.18);
           const rScale = 1 + rand(-irregularity, irregularity);
           pts.push({
             x: cx + Math.cos(angle) * radiusX * rScale,
@@ -867,295 +1209,549 @@
           const cp2x = p2.x - (p3.x - p1.x) / 6;
           const cp2y = p2.y - (p3.y - p1.y) / 6;
 
-          if (i === 0) {
-            d += `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} `;
-          }
+          if (i === 0) d += `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} `;
           d += `C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} `;
         }
         return d + 'Z';
       }
 
       // --------------------------------------------------------------------------
-      // 5. 7 PROCEDURAL ARTWORK GENERATORS (1000x1000 Positive / Negative Space)
+      // 5. 10 RESPONSIVE PROCEDURAL ARTWORK GENERATORS
       // --------------------------------------------------------------------------
 
-      // Generator 1: Imperfect Organic Bezier Blobs with Negative-Space Cutouts
+      // 1. Imperfect Organic Bezier Blobs with Negative-Space Apertures
       function genOrganicBlobs(w, h, pal) {
-        const g = createSvgEl('g', { class: 'svg-enter' });
-        const cx = w * rand(0.36, 0.64);
-        const cy = h * rand(0.36, 0.64);
-        const rx = w * rand(0.34, 0.48);
-        const ry = h * rand(0.32, 0.48);
+        const g = createSvgEl('g');
+        const m = Math.min(w, h);
+        const cx = w * rand(0.38, 0.62);
+        const cy = h * rand(0.38, 0.62);
+        const rx = m * rand(0.34, 0.48);
+        const ry = m * rand(0.32, 0.46);
 
-        const outerG = createSvgEl('g', { class: 'svg-layer-breathe' });
-        outerG.appendChild(createSvgEl('path', {
-          d: buildOrganicBlobPath(cx, cy, rx, ry, randInt(6, 10), rand(0.2, 0.34)),
+        // Quiet tonal shadow echo
+        const subL = wrapLayer('svg-layer-drift', 'parallax-slow');
+        subL.inner.appendChild(createSvgEl('path', {
+          d: buildOrganicBlobPath(cx + rand(-90, 90), cy + rand(-90, 90), rx * 1.16, ry * 1.12, randInt(6, 9), 0.25),
+          fill: pal.sub,
+        }));
+        g.appendChild(subL.outer);
+
+        // Primary organic mass
+        const mainL = wrapLayer('svg-layer-breathe', 'parallax-mid');
+        mainL.inner.appendChild(createSvgEl('path', {
+          d: buildOrganicBlobPath(cx, cy, rx, ry, randInt(7, 10), rand(0.2, 0.3)),
           fill: pal.fg,
         }));
-        g.appendChild(outerG);
+        g.appendChild(mainL.outer);
 
-        const innerG = createSvgEl('g', { class: 'svg-layer-drift' });
-        const innerX = cx + rand(-rx * 0.3, rx * 0.3);
-        const innerY = cy + rand(-ry * 0.3, ry * 0.3);
-        innerG.appendChild(createSvgEl('path', {
-          d: buildOrganicBlobPath(innerX, innerY, rx * rand(0.32, 0.52), ry * rand(0.32, 0.52), randInt(6, 8), 0.24),
+        // Negative-space cutout + floating accent orb
+        const innerL = wrapLayer('svg-layer-drift', 'parallax-fast');
+        const ix = cx + rand(-rx * 0.28, rx * 0.28);
+        const iy = cy + rand(-ry * 0.28, ry * 0.28);
+        innerL.inner.appendChild(createSvgEl('path', {
+          d: buildOrganicBlobPath(ix, iy, rx * rand(0.30, 0.48), ry * rand(0.30, 0.48), randInt(6, 8), 0.22),
           fill: pal.bg,
         }));
+        innerL.inner.appendChild(createSvgEl('circle', {
+          cx: (ix + rand(-m * 0.14, m * 0.14)).toFixed(1),
+          cy: (iy + rand(-m * 0.14, m * 0.14)).toFixed(1),
+          r: (m * rand(0.06, 0.13)).toFixed(1),
+          fill: pal.acc,
+        }));
+        g.appendChild(innerL.outer);
 
-        if (Math.random() > 0.25) {
-          innerG.appendChild(createSvgEl('circle', {
-            cx: (innerX + rand(-110, 110)).toFixed(1),
-            cy: (innerY + rand(-110, 110)).toFixed(1),
-            r: rand(55, 130).toFixed(1),
-            fill: pal.acc,
-          }));
-        }
-
-        g.appendChild(innerG);
         return { group: g, motif: 'blob' };
       }
 
-      // Generator 2: Asymmetric Nested Arches
+      // 2. Asymmetric Nested Architectural Arches
       function genNestedArches(w, h, pal) {
-        const g = createSvgEl('g', { class: 'svg-enter' });
-        const layers = randInt(3, 5);
-        const archW = w * rand(0.54, 0.80);
-        const archH = h * rand(0.68, 0.90);
-        const baseX = (w - archW) / 2 + rand(-70, 70);
-        const fromBottom = Math.random() > 0.3;
+        const g = createSvgEl('g');
+        const m = Math.min(w, h);
+        const layers = randInt(4, 5);
+        const archW = Math.min(w * 0.78, m * rand(0.62, 0.86));
+        const archH = h * rand(0.70, 0.86);
+        const baseX = (w - archW) / 2 + rand(-w * 0.08, w * 0.08);
+        const fromBottom = Math.random() > 0.28;
+        const colors = [pal.sub, pal.fg, pal.bg, pal.acc, pal.bg];
 
         for (let i = 0; i < layers; i++) {
           const t = i / layers;
-          const currW = archW * (1 - t * 0.68);
-          const currH = archH * (1 - t * 0.62);
-          const offsetX = baseX + (archW - currW) / 2 + rand(-36, 36) * i;
+          const currW = archW * (1 - t * 0.72);
+          const currH = archH * (1 - t * 0.64);
+          const offsetX = baseX + (archW - currW) / 2 + rand(-28, 28) * i;
           const r = currW / 2;
-          const color = i % 2 === 0 ? pal.fg : (i === layers - 1 ? pal.acc : pal.bg);
+          const color = i === layers - 1 ? pal.acc : colors[i % colors.length];
 
           let d;
           if (fromBottom) {
             const topY = h - currH;
-            d = `M ${offsetX} ${h + 20} L ${offsetX} ${topY + r} A ${r} ${r} 0 0 1 ${offsetX + currW} ${topY + r} L ${offsetX + currW} ${h + 20} Z`;
+            d = `M ${offsetX.toFixed(1)} ${h + OVERSCAN} L ${offsetX.toFixed(1)} ${(topY + r).toFixed(1)} A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${(offsetX + currW).toFixed(1)} ${(topY + r).toFixed(1)} L ${(offsetX + currW).toFixed(1)} ${h + OVERSCAN} Z`;
           } else {
             const botY = currH;
-            d = `M ${offsetX} -20 L ${offsetX} ${botY - r} A ${r} ${r} 0 0 0 ${offsetX + currW} ${botY - r} L ${offsetX + currW} -20 Z`;
+            d = `M ${offsetX.toFixed(1)} ${-OVERSCAN} L ${offsetX.toFixed(1)} ${(botY - r).toFixed(1)} A ${r.toFixed(1)} ${r.toFixed(1)} 0 0 0 ${(offsetX + currW).toFixed(1)} ${(botY - r).toFixed(1)} L ${(offsetX + currW).toFixed(1)} ${-OVERSCAN} Z`;
           }
 
-          const wrap = createSvgEl('g', { class: i % 2 === 0 ? 'svg-layer-breathe' : 'svg-layer-drift' });
-          wrap.appendChild(createSvgEl('path', { d, fill: color }));
-          g.appendChild(wrap);
+          const pClass = i === 0 ? 'parallax-slow' : (i === layers - 1 ? 'parallax-fast' : 'parallax-mid');
+          const layer = wrapLayer(i % 2 === 0 ? 'svg-layer-breathe' : 'svg-layer-drift', pClass);
+          layer.inner.appendChild(createSvgEl('path', { d, fill: color }));
+          g.appendChild(layer.outer);
         }
+
         return { group: g, motif: 'arch' };
       }
 
-      // Generator 3: Sliced & Offset Circles
-      function genSlicedCircles(w, h, pal) {
-        const g = createSvgEl('g', { class: 'svg-enter' });
+      // 3. Sliced & Offset Discs
+      function genSlicedCircles(w, h, pal, uid) {
+        const g = createSvgEl('g');
+        const m = Math.min(w, h);
         const cx = w / 2;
         const cy = h / 2;
-        const r = rand(300, 410);
-        const angle = rand(-40, 40);
-        const shift = r * rand(0.18, 0.40);
-        const uid = `slice-${compositionCount}`;
+        const r = m * rand(0.31, 0.40);
+        const angle = rand(-42, 42);
+        const shift = r * rand(0.18, 0.38);
+
+        // Background quiet halo disc
+        const halo = wrapLayer('svg-layer-drift', 'parallax-slow');
+        halo.inner.appendChild(createSvgEl('circle', {
+          cx: (cx + rand(-m * 0.08, m * 0.08)).toFixed(1),
+          cy: (cy + rand(-m * 0.08, m * 0.08)).toFixed(1),
+          r: (r * 1.18).toFixed(1),
+          fill: pal.sub,
+        }));
+        g.appendChild(halo.outer);
 
         const defs = createSvgEl('defs');
+        const clipSpan = Math.max(w, h) * 4;
         const clipTop = createSvgEl('clipPath', { id: `${uid}-top` });
-        clipTop.appendChild(createSvgEl('rect', { x: -w, y: -h, width: w * 3, height: h + cy }));
+        clipTop.appendChild(createSvgEl('rect', { x: cx - clipSpan / 2, y: cy - clipSpan, width: clipSpan, height: clipSpan }));
         defs.appendChild(clipTop);
 
         const clipBot = createSvgEl('clipPath', { id: `${uid}-bot` });
-        clipBot.appendChild(createSvgEl('rect', { x: -w, y: cy, width: w * 3, height: h * 2 }));
+        clipBot.appendChild(createSvgEl('rect', { x: cx - clipSpan / 2, y: cy, width: clipSpan, height: clipSpan }));
         defs.appendChild(clipBot);
-
         g.appendChild(defs);
 
-        const rotGroup = createSvgEl('g', { transform: `rotate(${angle.toFixed(1)} ${cx} ${cy})` });
+        const rotGroup = createSvgEl('g', { transform: `rotate(${angle.toFixed(1)} ${cx.toFixed(1)} ${cy.toFixed(1)})` });
 
-        const topG = createSvgEl('g', { 'clip-path': `url(#${uid}-top)` });
-        const topAnim = createSvgEl('g', { class: 'svg-layer-breathe' });
-        topAnim.appendChild(createSvgEl('circle', { cx: cx - shift, cy, r, fill: pal.fg }));
-        topAnim.appendChild(createSvgEl('circle', { cx: cx - shift, cy, r: r * 0.45, fill: pal.bg }));
-        topG.appendChild(topAnim);
+        const topClip = createSvgEl('g', { 'clip-path': `url(#${uid}-top)` });
+        const topL = wrapLayer('svg-layer-breathe', 'parallax-mid');
+        topL.inner.appendChild(createSvgEl('circle', { cx: (cx - shift).toFixed(1), cy: cy.toFixed(1), r: r.toFixed(1), fill: pal.fg }));
+        topL.inner.appendChild(createSvgEl('circle', { cx: (cx - shift).toFixed(1), cy: cy.toFixed(1), r: (r * 0.44).toFixed(1), fill: pal.bg }));
+        topClip.appendChild(topL.outer);
 
-        const botG = createSvgEl('g', { 'clip-path': `url(#${uid}-bot)` });
-        const botAnim = createSvgEl('g', { class: 'svg-layer-drift' });
-        botAnim.appendChild(createSvgEl('circle', { cx: cx + shift, cy, r, fill: pal.acc }));
-        botAnim.appendChild(createSvgEl('circle', { cx: cx + shift, cy, r: r * 0.45, fill: pal.bg }));
-        botG.appendChild(botAnim);
+        const botClip = createSvgEl('g', { 'clip-path': `url(#${uid}-bot)` });
+        const botL = wrapLayer('svg-layer-drift', 'parallax-fast');
+        botL.inner.appendChild(createSvgEl('circle', { cx: (cx + shift).toFixed(1), cy: cy.toFixed(1), r: r.toFixed(1), fill: pal.acc }));
+        botL.inner.appendChild(createSvgEl('circle', { cx: (cx + shift).toFixed(1), cy: cy.toFixed(1), r: (r * 0.44).toFixed(1), fill: pal.bg }));
+        botClip.appendChild(botL.outer);
 
-        rotGroup.appendChild(topG);
-        rotGroup.appendChild(botG);
+        rotGroup.appendChild(topClip);
+        rotGroup.appendChild(botClip);
         g.appendChild(rotGroup);
 
         return { group: g, motif: 'sliced' };
       }
 
-      // Generator 4: Wavy Liquid Horizons with Floating Orbs
+      // 4. Layered Liquid Horizons with Floating Celestial Orb
       function genWavyHorizon(w, h, pal) {
-        const g = createSvgEl('g', { class: 'svg-enter' });
-        const splitY = h * rand(0.40, 0.64);
-        const amp = h * rand(0.08, 0.22);
+        const g = createSvgEl('g');
+        const m = Math.min(w, h);
+        const splitY = h * rand(0.46, 0.64);
+        const amp = h * rand(0.07, 0.16);
 
-        const orbG = createSvgEl('g', { class: 'svg-layer-drift' });
-        const orbX = w * rand(0.25, 0.75);
-        const orbY = splitY - rand(110, 220);
-        orbG.appendChild(createSvgEl('circle', {
-          cx: orbX,
-          cy: orbY,
-          r: rand(120, 220),
+        // Celestial orb safely framed inside the sky
+        const orbR = m * rand(0.11, 0.19);
+        const orbX = w * rand(0.24, 0.76);
+        const orbY = clamp(splitY - orbR * rand(0.9, 1.55), orbR + 40, splitY - orbR * 0.45);
+
+        const orbL = wrapLayer('svg-layer-drift', 'parallax-fast');
+        orbL.inner.appendChild(createSvgEl('circle', {
+          cx: orbX.toFixed(1),
+          cy: orbY.toFixed(1),
+          r: orbR.toFixed(1),
           fill: pal.acc,
         }));
-        g.appendChild(orbG);
+        g.appendChild(orbL.outer);
 
-        const cp1x = w * rand(0.2, 0.4);
-        const cp1y = splitY - amp;
-        const cp2x = w * rand(0.6, 0.8);
-        const cp2y = splitY + amp;
+        // Distant back swell
+        const backY = splitY - h * rand(0.03, 0.08);
+        const backPath = `M ${-OVERSCAN} ${backY.toFixed(1)} C ${(w * 0.3).toFixed(1)} ${(backY + amp * 0.9).toFixed(1)}, ${(w * 0.7).toFixed(1)} ${(backY - amp * 0.9).toFixed(1)}, ${w + OVERSCAN} ${backY.toFixed(1)} L ${w + OVERSCAN} ${h + OVERSCAN} L ${-OVERSCAN} ${h + OVERSCAN} Z`;
+        const backL = wrapLayer('svg-layer-drift', 'parallax-slow');
+        backL.inner.appendChild(createSvgEl('path', { d: backPath, fill: pal.sub }));
+        g.appendChild(backL.outer);
 
-        const wavePath = `M -20 ${splitY} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${w + 20} ${splitY} L ${w + 20} ${h + 20} L -20 ${h + 20} Z`;
-        const waveG = createSvgEl('g', { class: 'svg-layer-breathe' });
-        waveG.appendChild(createSvgEl('path', { d: wavePath, fill: pal.fg }));
+        // Foreground liquid tide
+        const cp1x = w * rand(0.22, 0.38);
+        const cp2x = w * rand(0.62, 0.78);
+        const wavePath = `M ${-OVERSCAN} ${splitY.toFixed(1)} C ${cp1x.toFixed(1)} ${(splitY - amp).toFixed(1)}, ${cp2x.toFixed(1)} ${(splitY + amp).toFixed(1)}, ${w + OVERSCAN} ${splitY.toFixed(1)} L ${w + OVERSCAN} ${h + OVERSCAN} L ${-OVERSCAN} ${h + OVERSCAN} Z`;
 
-        const subY = splitY + h * rand(0.15, 0.26);
-        const subWave = `M -20 ${subY} C ${w * 0.35} ${subY + amp * 0.6}, ${w * 0.65} ${subY - amp * 0.6}, ${w + 20} ${subY} L ${w + 20} ${subY + 75} C ${w * 0.65} ${subY - amp * 0.3}, ${w * 0.35} ${subY + amp * 0.9}, -20 ${subY + 75} Z`;
-        waveG.appendChild(createSvgEl('path', { d: subWave, fill: pal.bg }));
+        const waveL = wrapLayer('svg-layer-breathe', 'parallax-mid');
+        waveL.inner.appendChild(createSvgEl('path', { d: wavePath, fill: pal.fg }));
 
-        g.appendChild(waveG);
+        // Reflective sub-current ribbon
+        const subY = splitY + h * rand(0.14, 0.24);
+        const bandH = m * rand(0.055, 0.085);
+        const subWave = `M ${-OVERSCAN} ${subY.toFixed(1)} C ${(w * 0.35).toFixed(1)} ${(subY + amp * 0.55).toFixed(1)}, ${(w * 0.65).toFixed(1)} ${(subY - amp * 0.55).toFixed(1)}, ${w + OVERSCAN} ${subY.toFixed(1)} L ${w + OVERSCAN} ${(subY + bandH).toFixed(1)} C ${(w * 0.65).toFixed(1)} ${(subY - amp * 0.35 + bandH).toFixed(1)}, ${(w * 0.35).toFixed(1)} ${(subY + amp * 0.75 + bandH).toFixed(1)}, ${-OVERSCAN} ${(subY + bandH).toFixed(1)} Z`;
+        waveL.inner.appendChild(createSvgEl('path', { d: subWave, fill: pal.bg }));
+        g.appendChild(waveL.outer);
+
         return { group: g, motif: 'wave' };
       }
 
-      // Generator 5: Tilted Brutalist Polygons with Circular Mask Cutouts
-      function genBrutalistCutout(w, h, pal) {
-        const g = createSvgEl('g', { class: 'svg-enter' });
-        const uid = `mask-${compositionCount}`;
+      // 5. Tilted Brutalist Monoliths with Co-Moving Mask Cutouts
+      function genBrutalistCutout(w, h, pal, uid) {
+        const g = createSvgEl('g');
+        const m = Math.min(w, h);
+        const cx = w / 2;
+        const cy = h / 2;
 
+        // Quiet background monolithic shadow
+        const subL = wrapLayer('svg-layer-drift', 'parallax-slow');
+        const subW = m * rand(0.54, 0.72);
+        const subH = m * rand(0.54, 0.72);
+        subL.inner.appendChild(createSvgEl('rect', {
+          x: (cx - subW / 2 + rand(-70, 70)).toFixed(1),
+          y: (cy - subH / 2 + rand(-70, 70)).toFixed(1),
+          width: subW.toFixed(1),
+          height: subH.toFixed(1),
+          transform: `rotate(${rand(-22, 22).toFixed(1)} ${cx.toFixed(1)} ${cy.toFixed(1)})`,
+          fill: pal.sub,
+        }));
+        g.appendChild(subL.outer);
+
+        // Luminous inner core behind perforations
+        const accL = wrapLayer('svg-layer-drift', 'parallax-mid');
+        const accW = m * rand(0.36, 0.52);
+        const accH = m * rand(0.36, 0.52);
+        accL.inner.appendChild(createSvgEl('rect', {
+          x: (cx - accW / 2 + rand(-50, 50)).toFixed(1),
+          y: (cy - accH / 2 + rand(-50, 50)).toFixed(1),
+          width: accW.toFixed(1),
+          height: accH.toFixed(1),
+          rx: 28,
+          transform: `rotate(${rand(-26, 26).toFixed(1)} ${cx.toFixed(1)} ${cy.toFixed(1)})`,
+          fill: pal.acc,
+        }));
+        g.appendChild(accL.outer);
+
+        // Mask lives in user space inside the animated slab group so holes move WITH the slab
         const defs = createSvgEl('defs');
-        const mask = createSvgEl('mask', { id: uid });
-        mask.appendChild(createSvgEl('rect', { x: 0, y: 0, width: w, height: h, fill: 'white' }));
+        const mask = createSvgEl('mask', { id: `${uid}-mask` });
+        mask.appendChild(createSvgEl('rect', { x: -OVERSCAN, y: -OVERSCAN, width: w + OVERSCAN * 2, height: h + OVERSCAN * 2, fill: 'white' }));
 
         const holes = randInt(1, 3);
         for (let i = 0; i < holes; i++) {
           mask.appendChild(createSvgEl('circle', {
-            cx: w * rand(0.28, 0.72),
-            cy: h * rand(0.28, 0.72),
-            r: rand(90, 200),
+            cx: (cx + rand(-m * 0.22, m * 0.22)).toFixed(1),
+            cy: (cy + rand(-m * 0.22, m * 0.22)).toFixed(1),
+            r: (m * rand(0.085, 0.175)).toFixed(1),
             fill: 'black',
           }));
         }
         defs.appendChild(mask);
         g.appendChild(defs);
 
-        const bgAccent = createSvgEl('g', { class: 'svg-layer-drift' });
-        bgAccent.appendChild(createSvgEl('rect', {
-          x: w * rand(0.15, 0.32),
-          y: h * rand(0.15, 0.32),
-          width: w * rand(0.36, 0.54),
-          height: h * rand(0.36, 0.54),
-          rx: 36,
-          transform: `rotate(${rand(-25, 25).toFixed(1)} ${w / 2} ${h / 2})`,
-          fill: pal.acc,
-        }));
-        g.appendChild(bgAccent);
-
-        const slabG = createSvgEl('g', { class: 'svg-layer-breathe', mask: `url(#${uid})` });
-        const slabW = w * rand(0.55, 0.76);
-        const slabH = h * rand(0.55, 0.76);
-        slabG.appendChild(createSvgEl('rect', {
-          x: (w - slabW) / 2,
-          y: (h - slabH) / 2,
-          width: slabW,
-          height: slabH,
-          transform: `rotate(${rand(-18, 18).toFixed(1)} ${w / 2} ${h / 2})`,
+        const slabL = wrapLayer('svg-layer-breathe', 'parallax-fast');
+        const maskedInner = createSvgEl('g', { mask: `url(#${uid}-mask)` });
+        const slabW = m * rand(0.56, 0.74);
+        const slabH = m * rand(0.56, 0.74);
+        maskedInner.appendChild(createSvgEl('rect', {
+          x: (cx - slabW / 2).toFixed(1),
+          y: (cy - slabH / 2).toFixed(1),
+          width: slabW.toFixed(1),
+          height: slabH.toFixed(1),
+          transform: `rotate(${rand(-16, 16).toFixed(1)} ${cx.toFixed(1)} ${cy.toFixed(1)})`,
           fill: pal.fg,
         }));
-        g.appendChild(slabG);
+        slabL.inner.appendChild(maskedInner);
+        g.appendChild(slabL.outer);
 
         return { group: g, motif: 'brutalist' };
       }
 
-      // Generator 6: Concentric Drifting Rings
+      // 6. Concentric Drifting Rings
       function genConcentricRings(w, h, pal) {
-        const g = createSvgEl('g', { class: 'svg-enter' });
-        const maxR = 680;
-        const count = randInt(5, 8);
-        const startX = w * rand(0.32, 0.68);
-        const startY = h * rand(0.32, 0.68);
-        const driftX = rand(-38, 38);
-        const driftY = rand(-38, 38);
+        const g = createSvgEl('g');
+        const m = Math.min(w, h);
+        const maxR = Math.max(w, h) * 0.52;
+        const count = randInt(6, 8);
+        const startX = w * rand(0.36, 0.64);
+        const startY = h * rand(0.36, 0.64);
+        const driftX = rand(-m * 0.036, m * 0.036);
+        const driftY = rand(-m * 0.036, m * 0.036);
 
         for (let i = 0; i < count; i++) {
           const r = maxR * (1 - i / count);
-          const color = i % 2 === 0 ? pal.fg : (i === count - 1 ? pal.acc : pal.bg);
-          const ringG = createSvgEl('g', { class: i % 2 === 0 ? 'svg-layer-breathe' : 'svg-layer-drift' });
-          ringG.appendChild(createSvgEl('circle', {
+          let color;
+          if (i === 0) color = pal.sub;
+          else if (i === count - 1) color = pal.acc;
+          else color = i % 2 === 1 ? pal.fg : pal.bg;
+
+          const pClass = i < 2 ? 'parallax-slow' : (i > count - 3 ? 'parallax-fast' : 'parallax-mid');
+          const ringL = wrapLayer(i % 2 === 0 ? 'svg-layer-breathe' : 'svg-layer-drift', pClass);
+          ringL.inner.appendChild(createSvgEl('circle', {
             cx: (startX + driftX * i).toFixed(1),
             cy: (startY + driftY * i).toFixed(1),
-            r: Math.max(24, r).toFixed(1),
+            r: Math.max(28, r).toFixed(1),
             fill: color,
           }));
-          g.appendChild(ringG);
+          g.appendChild(ringL.outer);
         }
 
         return { group: g, motif: 'rings' };
       }
 
-      // Generator 7: Abstract Figure-Ground Illusions
+      // 7. Abstract Figure-Ground S-Curve Dualities
       function genFigureGround(w, h, pal) {
-        const g = createSvgEl('g', { class: 'svg-enter' });
-        const vertical = Math.random() > 0.4;
+        const g = createSvgEl('g');
+        const m = Math.min(w, h);
+        const vertical = w >= h ? Math.random() > 0.25 : Math.random() > 0.65;
 
-        const curveG = createSvgEl('g', { class: 'svg-layer-breathe' });
+        const curveL = wrapLayer('svg-layer-breathe', 'parallax-slow');
+        const orbL = wrapLayer('svg-layer-drift', 'parallax-fast');
+
         if (vertical) {
-          const midX = w * rand(0.42, 0.58);
-          const swing = w * rand(0.18, 0.30);
-          const d = `M ${midX} -20 C ${midX + swing} ${h * 0.33}, ${midX - swing} ${h * 0.66}, ${midX} ${h + 20} L ${w + 20} ${h + 20} L ${w + 20} -20 Z`;
-          curveG.appendChild(createSvgEl('path', { d, fill: pal.fg }));
+          const midX = w * rand(0.44, 0.56);
+          const swing = m * rand(0.20, 0.30);
+          const d = `M ${midX.toFixed(1)} ${-OVERSCAN} C ${(midX + swing).toFixed(1)} ${(h * 0.33).toFixed(1)}, ${(midX - swing).toFixed(1)} ${(h * 0.66).toFixed(1)}, ${midX.toFixed(1)} ${h + OVERSCAN} L ${w + OVERSCAN} ${h + OVERSCAN} L ${w + OVERSCAN} ${-OVERSCAN} Z`;
+          curveL.inner.appendChild(createSvgEl('path', { d, fill: pal.fg }));
 
-          const orbG = createSvgEl('g', { class: 'svg-layer-drift' });
-          orbG.appendChild(createSvgEl('circle', {
-            cx: midX - swing * 0.45,
-            cy: h * 0.3,
-            r: rand(95, 155),
+          const r = m * rand(0.10, 0.155);
+          orbL.inner.appendChild(createSvgEl('circle', {
+            cx: (midX - swing * 0.65).toFixed(1),
+            cy: (h * 0.32).toFixed(1),
+            r: r.toFixed(1),
             fill: pal.fg,
           }));
-          orbG.appendChild(createSvgEl('circle', {
-            cx: midX + swing * 0.45,
-            cy: h * 0.7,
-            r: rand(95, 155),
+          orbL.inner.appendChild(createSvgEl('circle', {
+            cx: (midX - swing * 0.65).toFixed(1),
+            cy: (h * 0.32).toFixed(1),
+            r: (r * 0.42).toFixed(1),
+            fill: pal.sub,
+          }));
+          orbL.inner.appendChild(createSvgEl('circle', {
+            cx: (midX + swing * 0.65).toFixed(1),
+            cy: (h * 0.68).toFixed(1),
+            r: r.toFixed(1),
             fill: pal.bg,
           }));
-          orbG.appendChild(createSvgEl('circle', {
-            cx: midX + swing * 0.45,
-            cy: h * 0.7,
-            r: rand(40, 68),
+          orbL.inner.appendChild(createSvgEl('circle', {
+            cx: (midX + swing * 0.65).toFixed(1),
+            cy: (h * 0.68).toFixed(1),
+            r: (r * 0.45).toFixed(1),
             fill: pal.acc,
           }));
-          g.appendChild(curveG);
-          g.appendChild(orbG);
         } else {
-          const midY = h * rand(0.42, 0.58);
-          const swing = h * rand(0.18, 0.30);
-          const d = `M -20 ${midY} C ${w * 0.33} ${midY + swing}, ${w * 0.66} ${midY - swing}, ${w + 20} ${midY} L ${w + 20} ${h + 20} L -20 ${h + 20} Z`;
-          curveG.appendChild(createSvgEl('path', { d, fill: pal.fg }));
+          const midY = h * rand(0.44, 0.56);
+          const swing = m * rand(0.18, 0.28);
+          const d = `M ${-OVERSCAN} ${midY.toFixed(1)} C ${(w * 0.33).toFixed(1)} ${(midY + swing).toFixed(1)}, ${(w * 0.66).toFixed(1)} ${(midY - swing).toFixed(1)}, ${w + OVERSCAN} ${midY.toFixed(1)} L ${w + OVERSCAN} ${h + OVERSCAN} L ${-OVERSCAN} ${h + OVERSCAN} Z`;
+          curveL.inner.appendChild(createSvgEl('path', { d, fill: pal.fg }));
 
-          const orbG = createSvgEl('g', { class: 'svg-layer-drift' });
-          orbG.appendChild(createSvgEl('circle', {
-            cx: w * 0.3,
-            cy: midY - swing * 0.35,
-            r: rand(95, 150),
+          const r = m * rand(0.10, 0.15);
+          orbL.inner.appendChild(createSvgEl('circle', {
+            cx: (w * 0.32).toFixed(1),
+            cy: (midY - swing * 0.55).toFixed(1),
+            r: r.toFixed(1),
             fill: pal.acc,
           }));
-          orbG.appendChild(createSvgEl('circle', {
-            cx: w * 0.7,
-            cy: midY + swing * 0.35,
-            r: rand(95, 150),
+          orbL.inner.appendChild(createSvgEl('circle', {
+            cx: (w * 0.68).toFixed(1),
+            cy: (midY + swing * 0.55).toFixed(1),
+            r: r.toFixed(1),
             fill: pal.bg,
           }));
-          g.appendChild(curveG);
-          g.appendChild(orbG);
         }
 
+        g.appendChild(curveL.outer);
+        g.appendChild(orbL.outer);
         return { group: g, motif: 'yinyang' };
+      }
+
+      // 8. Eclipse & Meridian (NEW)
+      function genEclipseMeridian(w, h, pal) {
+        const g = createSvgEl('g');
+        const m = Math.min(w, h);
+        const horizonY = h * rand(0.56, 0.72);
+        const cx = w * rand(0.36, 0.64);
+        const cy = h * rand(0.36, 0.52);
+        const r = m * rand(0.24, 0.34);
+
+        // Lower horizon plane
+        const groundL = wrapLayer('svg-layer-breathe', 'parallax-slow');
+        groundL.inner.appendChild(createSvgEl('rect', {
+          x: -OVERSCAN,
+          y: horizonY.toFixed(1),
+          width: w + OVERSCAN * 2,
+          height: h - horizonY + OVERSCAN,
+          fill: pal.sub,
+        }));
+        g.appendChild(groundL.outer);
+
+        // Eclipsed moon body + shadow disc creating razor crescent
+        const moonL = wrapLayer('svg-layer-drift', 'parallax-mid');
+        moonL.inner.appendChild(createSvgEl('circle', {
+          cx: cx.toFixed(1),
+          cy: cy.toFixed(1),
+          r: r.toFixed(1),
+          fill: pal.fg,
+        }));
+        const eclipseAngle = rand(-Math.PI, Math.PI);
+        const eclipseOffset = r * rand(0.22, 0.42);
+        moonL.inner.appendChild(createSvgEl('circle', {
+          cx: (cx + Math.cos(eclipseAngle) * eclipseOffset).toFixed(1),
+          cy: (cy + Math.sin(eclipseAngle) * eclipseOffset).toFixed(1),
+          r: (r * 0.97).toFixed(1),
+          fill: pal.bg,
+        }));
+        g.appendChild(moonL.outer);
+
+        // Solitary distant satellite / reflection pillar
+        const accL = wrapLayer('svg-layer-breathe', 'parallax-fast');
+        const satX = cx + (cx > w / 2 ? -m * rand(0.26, 0.36) : m * rand(0.26, 0.36));
+        const satY = horizonY + (h - horizonY) * rand(0.28, 0.58);
+        accL.inner.appendChild(createSvgEl('circle', {
+          cx: clamp(satX, w * 0.14, w * 0.86).toFixed(1),
+          cy: satY.toFixed(1),
+          r: (m * rand(0.045, 0.095)).toFixed(1),
+          fill: pal.acc,
+        }));
+        g.appendChild(accL.outer);
+
+        return { group: g, motif: 'eclipse' };
+      }
+
+      // 9. Optical Ribbons & Inverted Sphere (NEW — Albers / Rozendaal interplay)
+      function genOpticalRibbons(w, h, pal, uid) {
+        const g = createSvgEl('g');
+        const m = Math.min(w, h);
+        const bands = randInt(5, 8);
+        const angle = rand(-18, 18);
+        const cx = w / 2;
+        const cy = h / 2;
+        const span = Math.hypot(w, h) + OVERSCAN * 2;
+        const startX = cx - span / 2;
+        const bandW = span / bands;
+
+        // Background rhythmic bands
+        const bgBandsL = wrapLayer('svg-layer-breathe', 'parallax-slow');
+        const bgRot = createSvgEl('g', { transform: `rotate(${angle.toFixed(1)} ${cx.toFixed(1)} ${cy.toFixed(1)})` });
+        for (let i = 0; i < bands; i++) {
+          if (i % 2 === 0) {
+            bgRot.appendChild(createSvgEl('rect', {
+              x: (startX + i * bandW).toFixed(1),
+              y: (cy - span / 2).toFixed(1),
+              width: (bandW * 0.56).toFixed(1),
+              height: span.toFixed(1),
+              fill: pal.sub,
+            }));
+          }
+        }
+        bgBandsL.inner.appendChild(bgRot);
+        g.appendChild(bgBandsL.outer);
+
+        // Central sphere with color-inverted shifted bands clipped inside
+        const orbR = m * rand(0.26, 0.36);
+        const ox = w * rand(0.42, 0.58);
+        const oy = h * rand(0.42, 0.58);
+
+        const defs = createSvgEl('defs');
+        const clipOrb = createSvgEl('clipPath', { id: `${uid}-orb` });
+        clipOrb.appendChild(createSvgEl('circle', { cx: ox.toFixed(1), cy: oy.toFixed(1), r: orbR.toFixed(1) }));
+        defs.appendChild(clipOrb);
+        g.appendChild(defs);
+
+        const orbL = wrapLayer('svg-layer-drift', 'parallax-fast');
+        const clipped = createSvgEl('g', { 'clip-path': `url(#${uid}-orb)` });
+        clipped.appendChild(createSvgEl('circle', { cx: ox.toFixed(1), cy: oy.toFixed(1), r: orbR.toFixed(1), fill: pal.fg }));
+
+        const innerRot = createSvgEl('g', { transform: `rotate(${(angle + 90).toFixed(1)} ${ox.toFixed(1)} ${oy.toFixed(1)})` });
+        const innerBands = randInt(4, 6);
+        const ibw = (orbR * 2.4) / innerBands;
+        for (let i = 0; i < innerBands; i++) {
+          if (i % 2 === 0) {
+            innerRot.appendChild(createSvgEl('rect', {
+              x: (ox - orbR * 1.2 + i * ibw).toFixed(1),
+              y: (oy - orbR * 1.3).toFixed(1),
+              width: (ibw * 0.52).toFixed(1),
+              height: (orbR * 2.6).toFixed(1),
+              fill: i === 2 ? pal.acc : pal.bg,
+            }));
+          }
+        }
+        clipped.appendChild(innerRot);
+        orbL.inner.appendChild(clipped);
+        g.appendChild(orbL.outer);
+
+        return { group: g, motif: 'ribbons' };
+      }
+
+      // 10. Archival Window Aperture (NEW)
+      function genArchivalWindow(w, h, pal, uid) {
+        const g = createSvgEl('g');
+        const m = Math.min(w, h);
+
+        // Architectural surround frame
+        g.appendChild(createSvgEl('rect', {
+          x: -OVERSCAN,
+          y: -OVERSCAN,
+          width: w + OVERSCAN * 2,
+          height: h + OVERSCAN * 2,
+          fill: pal.sub,
+        }));
+
+        const winW = Math.min(w * rand(0.56, 0.74), m * 0.96);
+        const winH = Math.min(h * rand(0.62, 0.78), m * 0.88);
+        const winX = (w - winW) / 2 + rand(-w * 0.06, w * 0.06);
+        const winY = (h - winH) / 2 + rand(-h * 0.04, h * 0.04);
+        const cornerR = Math.random() > 0.45 ? m * 0.04 : 0;
+
+        const defs = createSvgEl('defs');
+        const winClip = createSvgEl('clipPath', { id: `${uid}-win` });
+        winClip.appendChild(createSvgEl('rect', {
+          x: winX.toFixed(1),
+          y: winY.toFixed(1),
+          width: winW.toFixed(1),
+          height: winH.toFixed(1),
+          rx: cornerR.toFixed(1),
+        }));
+        defs.appendChild(winClip);
+        g.appendChild(defs);
+
+        // Deep interior behind aperture
+        const winGroup = createSvgEl('g', { 'clip-path': `url(#${uid}-win)` });
+        winGroup.appendChild(createSvgEl('rect', {
+          x: winX.toFixed(1),
+          y: winY.toFixed(1),
+          width: winW.toFixed(1),
+          height: winH.toFixed(1),
+          fill: pal.bg,
+        }));
+
+        // Oversized monumental curve peeking through the window
+        const shapeL = wrapLayer('svg-layer-breathe', 'parallax-mid');
+        const cornerPick = randInt(0, 3);
+        const sx = cornerPick % 2 === 0 ? winX + winW * 0.15 : winX + winW * 0.85;
+        const sy = cornerPick < 2 ? winY + winH * 0.85 : winY + winH * 0.18;
+        shapeL.inner.appendChild(createSvgEl('circle', {
+          cx: sx.toFixed(1),
+          cy: sy.toFixed(1),
+          r: (Math.max(winW, winH) * rand(0.52, 0.72)).toFixed(1),
+          fill: pal.fg,
+        }));
+        winGroup.appendChild(shapeL.outer);
+
+        // Small glowing counter-orb inside window
+        const accL = wrapLayer('svg-layer-drift', 'parallax-fast');
+        accL.inner.appendChild(createSvgEl('circle', {
+          cx: (winX + winW * (cornerPick % 2 === 0 ? 0.72 : 0.28)).toFixed(1),
+          cy: (winY + winH * (cornerPick < 2 ? 0.28 : 0.72)).toFixed(1),
+          r: (m * rand(0.065, 0.115)).toFixed(1),
+          fill: pal.acc,
+        }));
+        winGroup.appendChild(accL.outer);
+
+        g.appendChild(winGroup);
+        return { group: g, motif: 'window' };
       }
 
       const GENERATORS = [
@@ -1166,6 +1762,9 @@
         genBrutalistCutout,
         genConcentricRings,
         genFigureGround,
+        genEclipseMeridian,
+        genOpticalRibbons,
+        genArchivalWindow,
       ];
 
       // --------------------------------------------------------------------------
@@ -1184,13 +1783,22 @@
             shapeSvg = `<circle cx="38" cy="22" r="10" fill="${pal.acc}"/><path d="M0 38 C20 26 44 50 64 38 L64 64 L0 64 Z" fill="${pal.fg}"/>`;
             break;
           case 'brutalist':
-            shapeSvg = `<rect x="12" y="12" width="40" height="40" transform="rotate(-12 32 32)" fill="${pal.fg}"/><circle cx="32" cy="32" r="10" fill="${pal.bg}"/><circle cx="32" cy="32" r="4" fill="${pal.acc}"/>`;
+            shapeSvg = `<rect x="12" y="12" width="40" height="40" transform="rotate(-12 32 32)" fill="${pal.fg}"/><circle cx="32" cy="32" r="10" fill="${pal.bg}"/><circle cx="32" cy="32" r="4.5" fill="${pal.acc}"/>`;
             break;
           case 'rings':
             shapeSvg = `<circle cx="32" cy="32" r="24" fill="${pal.fg}"/><circle cx="34" cy="30" r="15" fill="${pal.bg}"/><circle cx="36" cy="28" r="7" fill="${pal.acc}"/>`;
             break;
           case 'yinyang':
             shapeSvg = `<path d="M32 0 C50 20 14 44 32 64 L64 64 L64 0 Z" fill="${pal.fg}"/><circle cx="20" cy="22" r="7" fill="${pal.fg}"/><circle cx="44" cy="42" r="7" fill="${pal.acc}"/>`;
+            break;
+          case 'eclipse':
+            shapeSvg = `<rect x="0" y="42" width="64" height="22" fill="${pal.sub}"/><circle cx="30" cy="28" r="16" fill="${pal.fg}"/><circle cx="36" cy="25" r="15" fill="${pal.bg}"/><circle cx="48" cy="52" r="4.5" fill="${pal.acc}"/>`;
+            break;
+          case 'ribbons':
+            shapeSvg = `<rect x="10" y="0" width="10" height="64" fill="${pal.sub}"/><rect x="34" y="0" width="10" height="64" fill="${pal.sub}"/><circle cx="32" cy="32" r="17" fill="${pal.fg}"/><rect x="15" y="29" width="34" height="6" fill="${pal.acc}"/>`;
+            break;
+          case 'window':
+            shapeSvg = `<rect x="0" y="0" width="64" height="64" rx="14" fill="${pal.sub}"/><rect x="12" y="10" width="40" height="44" rx="4" fill="${pal.bg}"/><circle cx="22" cy="44" r="15" fill="${pal.fg}"/><circle cx="40" cy="22" r="6" fill="${pal.acc}"/>`;
             break;
           case 'blob':
           default:
@@ -1203,7 +1811,7 @@
       }
 
       // --------------------------------------------------------------------------
-      // 7. RENDERING & INTERACTION ORCHESTRATION
+      // 7. RENDERING, CROSSFADE & INTERACTION ORCHESTRATION
       // --------------------------------------------------------------------------
       function spawnRipple(x, y, color) {
         const ring = document.createElement('div');
@@ -1212,34 +1820,44 @@
         ring.style.top = `${y}px`;
         ring.style.color = color;
         document.body.appendChild(ring);
-        setTimeout(() => ring.remove(), 660);
+        setTimeout(() => ring.remove(), 680);
       }
 
       function showToast(message) {
         statusToastEl.textContent = message;
-        statusToastEl.classList.remove('opacity-0', 'translate-y-2');
-        statusToastEl.classList.add('opacity-100', 'translate-y-0');
+        statusToastEl.classList.add('visible');
         clearTimeout(toastTimeout);
         toastTimeout = setTimeout(() => {
-          statusToastEl.classList.add('opacity-0', 'translate-y-2');
-          statusToastEl.classList.remove('opacity-100', 'translate-y-0');
+          statusToastEl.classList.remove('visible');
         }, 1600);
       }
 
       function updateWaveVisualizer(stepInfo) {
         if (!stepInfo || !waveBars.length) return;
-        const activeBar = stepInfo.index % waveBars.length;
+        const phraseStart = Math.floor(stepInfo.index / 8) * 8;
+        const activeBar = stepInfo.index % 8;
+
         waveBars.forEach((bar, i) => {
+          const phraseStep = synth.melodyWave[(phraseStart + i) % synth.melodyWave.length];
           const isCurrent = i === activeBar;
-          const heightPct = isCurrent
-            ? Math.round(25 + stepInfo.swell * 75)
-            : Math.round(20 + ((Math.sin((stepInfo.index + i) * 0.7) + 1) * 0.5) * 45);
+          const basePct = Math.round(20 + phraseStep.swell * 54);
+          const heightPct = isCurrent ? Math.round(32 + stepInfo.swell * 68) : basePct;
           bar.style.height = `${heightPct}%`;
-          bar.style.backgroundColor = isCurrent ? 'rgba(255, 255, 255, 0.95)' : 'rgba(255, 255, 255, 0.35)';
+          bar.style.backgroundColor = isCurrent ? 'var(--bar-active)' : 'var(--bar-idle)';
         });
+
+        // Gently settle visualizer bars to resting wave after note decays
+        clearTimeout(visualizerDecayTimer);
+        visualizerDecayTimer = setTimeout(() => {
+          waveBars.forEach((bar, i) => {
+            const phraseStep = synth.melodyWave[(phraseStart + i) % synth.melodyWave.length];
+            bar.style.height = `${Math.round(18 + phraseStep.swell * 38)}%`;
+            bar.style.backgroundColor = 'var(--bar-idle)';
+          });
+        }, 1250);
       }
 
-      function renderComposition(playAudio = true, normY = 0.5) {
+      function renderComposition(playAudio = true, normX = 0.5, normY = 0.5) {
         compositionCount++;
 
         let pIdx;
@@ -1255,29 +1873,63 @@
         } while (gIdx === lastGeneratorIdx && GENERATORS.length > 1);
         lastGeneratorIdx = gIdx;
 
-        // Update background colors smoothly
+        // Update viewport theme & background colors
+        const isLightBg = hexLuminance(currentPalette.bg) > 0.45;
+        document.body.classList.toggle('theme-light', isLightBg);
         stageEl.style.backgroundColor = currentPalette.bg;
         document.body.style.backgroundColor = currentPalette.bg;
 
-        // Render into fixed 1000x1000 viewBox with xMidYMid slice
-        svgEl.innerHTML = '';
-        svgEl.appendChild(createSvgEl('rect', {
-          x: 0,
-          y: 0,
-          width: 1000,
-          height: 1000,
+        // Sync viewBox to current viewport aspect ratio
+        const nextCanvas = getViewportCanvas();
+        const aspectChanged =
+          Math.abs(nextCanvas.w - currentCanvas.w) > 4 ||
+          Math.abs(nextCanvas.h - currentCanvas.h) > 4;
+
+        if (aspectChanged || compositionCount === 1) {
+          currentCanvas = nextCanvas;
+          svgEl.setAttribute('viewBox', `0 0 ${currentCanvas.w} ${currentCanvas.h}`);
+          svgEl.innerHTML = '';
+        }
+
+        const { w, h } = currentCanvas;
+        const uid = `c${compositionCount}`;
+
+        // Transition any existing composition cleanly out (cap concurrent exiting layers)
+        const existingLayers = Array.from(svgEl.querySelectorAll(':scope > g[data-comp]'));
+        existingLayers.forEach((oldLayer, idx) => {
+          if (idx < existingLayers.length - 1) {
+            oldLayer.remove();
+            return;
+          }
+          oldLayer.classList.remove('svg-enter');
+          oldLayer.classList.add('svg-exit');
+          setTimeout(() => {
+            if (oldLayer.parentNode === svgEl) oldLayer.remove();
+          }, 420);
+        });
+
+        // Build new self-contained composition group with explicit background
+        const wrapper = createSvgEl('g', {
+          'data-comp': uid,
+          class: compositionCount === 1 ? '' : 'svg-enter',
+        });
+
+        wrapper.appendChild(createSvgEl('rect', {
+          x: -OVERSCAN,
+          y: -OVERSCAN,
+          width: w + OVERSCAN * 2,
+          height: h + OVERSCAN * 2,
           fill: currentPalette.bg,
         }));
 
-        const { group, motif } = GENERATORS[gIdx](1000, 1000, currentPalette);
-        svgEl.appendChild(group);
+        const { group, motif } = GENERATORS[gIdx](w, h, currentPalette, uid);
+        wrapper.appendChild(group);
+        svgEl.appendChild(wrapper);
 
-        // Update dynamic SVG favicon
         updateFavicon(currentPalette, motif);
 
-        // Trigger Web Audio synthesizer (never called during initial page load)
         if (playAudio) {
-          const stepInfo = synth.playNextStep(normY);
+          const stepInfo = synth.playNextStep(normX, normY);
           updateWaveVisualizer(stepInfo);
           return stepInfo;
         }
@@ -1285,28 +1937,67 @@
       }
 
       function handleCanvasInteraction(clientX, clientY) {
+        const normX = clamp(clientX / Math.max(window.innerWidth, 1), 0, 1);
         const normY = clamp(clientY / Math.max(window.innerHeight, 1), 0, 1);
-        renderComposition(true, normY);
+        const stepInfo = renderComposition(true, normX, normY);
+
         if (currentPalette) {
           spawnRipple(clientX, clientY, currentPalette.acc);
+        }
+
+        // If Auto-drift is active, reset its countdown so manual clicks never double-fire
+        if (autoPlayEnabled) {
+          clearTimeout(autoPlayTimer);
+          const nextDelayMs = Math.round(920 * (stepInfo.rubato || 1.0));
+          autoPlayTimer = setTimeout(scheduleAutoDriftStep, nextDelayMs);
         }
       }
 
       // --------------------------------------------------------------------------
-      // 8. CONTROL BAR ACTIONS
+      // 8. SUBTLE DAMPED POINTER PARALLAX
+      // --------------------------------------------------------------------------
+      if (!prefersReducedMotion) {
+        let targetX = 0, targetY = 0;
+        let currX = 0, currY = 0;
+        let rafId = null;
+
+        function animateParallax() {
+          currX += (targetX - currX) * 0.08;
+          currY += (targetY - currY) * 0.08;
+          rootStyle.setProperty('--px', `${currX.toFixed(2)}px`);
+          rootStyle.setProperty('--py', `${currY.toFixed(2)}px`);
+
+          if (Math.abs(targetX - currX) > 0.04 || Math.abs(targetY - currY) > 0.04) {
+            rafId = requestAnimationFrame(animateParallax);
+          } else {
+            rafId = null;
+          }
+        }
+
+        window.addEventListener('pointermove', (e) => {
+          if (e.pointerType !== 'mouse') return;
+          targetX = ((e.clientX / Math.max(window.innerWidth, 1)) - 0.5) * -18;
+          targetY = ((e.clientY / Math.max(window.innerHeight, 1)) - 0.5) * -18;
+          if (!rafId) rafId = requestAnimationFrame(animateParallax);
+        }, { passive: true });
+      }
+
+      // --------------------------------------------------------------------------
+      // 9. CONTROL BAR ACTIONS
       // --------------------------------------------------------------------------
       function toggleSound() {
         soundEnabled = !soundEnabled;
         iconSoundOn.classList.toggle('hidden', !soundEnabled);
         iconSoundOff.classList.toggle('hidden', soundEnabled);
+        btnSound.setAttribute('aria-pressed', String(soundEnabled));
+        synth.setMuted(!soundEnabled);
         showToast(soundEnabled ? 'Sound on' : 'Sound muted');
       }
 
       function scheduleAutoDriftStep() {
-        if (!autoPlayEnabled) return;
-        const stepInfo = renderComposition(true, rand(0.35, 0.65));
-        // ~850ms per step with subtle rubato on peaks and valleys
-        const nextDelayMs = Math.round(850 * (stepInfo.rubato || 1.0));
+        if (!autoPlayEnabled || document.hidden) return;
+        const stepInfo = renderComposition(true, rand(0.3, 0.7), rand(0.35, 0.65));
+        const nextDelayMs = Math.round(900 * (stepInfo.rubato || 1.0));
         autoPlayTimer = setTimeout(scheduleAutoDriftStep, nextDelayMs);
       }
 
@@ -1314,6 +2005,7 @@
         autoPlayEnabled = !autoPlayEnabled;
         iconPlay.classList.toggle('hidden', autoPlayEnabled);
         iconPause.classList.toggle('hidden', !autoPlayEnabled);
+        btnAutoplay.setAttribute('aria-pressed', String(autoPlayEnabled));
 
         if (autoPlayEnabled) {
           showToast('Auto-drift on');
@@ -1327,54 +2019,93 @@
 
       function downloadArtwork() {
         try {
+          const { w, h } = currentCanvas;
+          const exportSvg = svgEl.cloneNode(true);
+          exportSvg.setAttribute('xmlns', SVG_NS);
+          exportSvg.setAttribute('width', String(w));
+          exportSvg.setAttribute('height', String(h));
+          exportSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+          exportSvg.removeAttribute('id');
+
+          // Remove any mid-transition outgoing layers
+          exportSvg.querySelectorAll('.svg-exit').forEach((el) => el.remove());
+
+          // Strip runtime CSS animation/parallax classes so the vector opens statically everywhere
+          exportSvg.querySelectorAll('[class]').forEach((el) => el.removeAttribute('class'));
+
           const serializer = new XMLSerializer();
-          let source = serializer.serializeToString(svgEl);
-          if (!source.includes('xmlns="http://www.w3.org/2000/svg"')) {
-            source = source.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
-          }
+          const source = '<?xml version="1.0" encoding="UTF-8"?>\n' + serializer.serializeToString(exportSvg);
           const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
           const url = URL.createObjectURL(blob);
+
           const link = document.createElement('a');
           link.href = url;
           link.download = `deep-melancholy-${compositionCount}.svg`;
           document.body.appendChild(link);
           link.click();
           document.body.removeChild(link);
-          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          setTimeout(() => URL.revokeObjectURL(url), 1200);
           showToast('Saved SVG artwork');
-        } catch (err) {
+        } catch (_) {
           showToast('Unable to save artwork');
         }
       }
 
       function toggleFullscreen() {
         try {
-          if (!document.fullscreenElement) {
-            document.documentElement.requestFullscreen().catch(() => {});
+          const docEl = document.documentElement;
+          const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+          if (!isFs) {
+            const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+            if (req) {
+              const p = req.call(docEl);
+              if (p && typeof p.catch === 'function') p.catch(() => showToast('Fullscreen unavailable'));
+            } else {
+              showToast('Fullscreen unavailable');
+            }
           } else {
-            document.exitFullscreen().catch(() => {});
+            const exit = document.exitFullscreen || document.webkitExitFullscreen;
+            if (exit) {
+              const p = exit.call(document);
+              if (p && typeof p.catch === 'function') p.catch(() => {});
+            }
           }
-        } catch (err) {
+        } catch (_) {
           showToast('Fullscreen unavailable');
         }
       }
 
-      document.addEventListener('fullscreenchange', () => {
-        const isFs = Boolean(document.fullscreenElement);
+      function syncFullscreenIcon() {
+        const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
         iconFsEnter.classList.toggle('hidden', isFs);
         iconFsExit.classList.toggle('hidden', !isFs);
+        btnFullscreen.setAttribute('aria-pressed', String(isFs));
+      }
+
+      document.addEventListener('fullscreenchange', syncFullscreenIcon);
+      document.addEventListener('webkitfullscreenchange', syncFullscreenIcon);
+
+      // Pause auto-drift cleanly while tab is hidden, resume when visible
+      document.addEventListener('visibilitychange', () => {
+        if (!autoPlayEnabled) return;
+        if (document.hidden) {
+          clearTimeout(autoPlayTimer);
+          autoPlayTimer = null;
+        } else if (!autoPlayTimer) {
+          autoPlayTimer = setTimeout(scheduleAutoDriftStep, 450);
+        }
       });
 
       // --------------------------------------------------------------------------
-      // 9. EVENT LISTENERS
+      // 10. EVENT LISTENERS
       // --------------------------------------------------------------------------
       controlPillEl.addEventListener('pointerdown', (e) => e.stopPropagation());
       controlPillEl.addEventListener('click', (e) => e.stopPropagation());
 
-      btnSound.addEventListener('click', toggleSound);
-      btnAutoplay.addEventListener('click', toggleAutoPlay);
-      btnDownload.addEventListener('click', downloadArtwork);
-      btnFullscreen.addEventListener('click', toggleFullscreen);
+      btnSound.addEventListener('click', (e) => { toggleSound(); e.currentTarget.blur(); });
+      btnAutoplay.addEventListener('click', (e) => { toggleAutoPlay(); e.currentTarget.blur(); });
+      btnDownload.addEventListener('click', (e) => { downloadArtwork(); e.currentTarget.blur(); });
+      btnFullscreen.addEventListener('click', (e) => { toggleFullscreen(); e.currentTarget.blur(); });
 
       // Full-viewport click / tap listener
       window.addEventListener('pointerdown', (e) => {
@@ -1383,31 +2114,34 @@
         handleCanvasInteraction(e.clientX, e.clientY);
       });
 
-      // Keyboard shortcuts
+      // Keyboard shortcuts (respecting focused control buttons)
       window.addEventListener('keydown', (e) => {
-        if (e.repeat) return;
+        if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+        const activeInPill = document.activeElement && controlPillEl.contains(document.activeElement);
         const key = e.key.toLowerCase();
 
         if (
-          e.code === 'Space' ||
-          e.code === 'Enter' ||
-          e.code === 'ArrowRight' ||
-          e.code === 'ArrowLeft'
+          !activeInPill &&
+          (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowRight' || e.code === 'ArrowLeft')
         ) {
           e.preventDefault();
           handleCanvasInteraction(
-            window.innerWidth * rand(0.2, 0.8),
-            window.innerHeight * rand(0.2, 0.8)
+            window.innerWidth * rand(0.22, 0.78),
+            window.innerHeight * rand(0.22, 0.78)
           );
         } else if (key === 'm') {
           toggleSound();
         } else if (key === 'a') {
           toggleAutoPlay();
+        } else if (key === 's') {
+          downloadArtwork();
+        } else if (key === 'f') {
+          toggleFullscreen();
         }
       });
 
       // --------------------------------------------------------------------------
-      // 10. SYNCHRONOUS INITIAL RENDER (Guaranteed visible immediately on load)
+      // 11. SYNCHRONOUS INITIAL RENDER
       // --------------------------------------------------------------------------
       renderComposition(false);
     })();
